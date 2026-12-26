@@ -1,0 +1,25 @@
+/* Mimosa: o tema segue o sistema; [data-theme] força claro ou escuro. */
+:root{
+  --mimosa-orange:#FF7A1A; --mimosa-amber:#FFA62B; --mimosa-deep:#F4581C; --mimosa-leaf:#19A85B;
+  --bg:#FAFAF8; --surface:#FFFFFF; --surface-2:#F2F1EE; --border:#E4E2DD;
+  --text:#16161A; --text-muted:#5F5F68;
+  --primary:#FF7A1A; --primary-hover:#FF8C36; --on-primary:#1C0D02;
+  --accent-text:#B5440A; --success:#0F7A3F; --danger:#C62828; --focus:#B5440A;
+  --font-display:"Plus Jakarta Sans",system-ui,sans-serif; --font-ui:Inter,system-ui,sans-serif;
+  --radius-sm:8px; --radius-md:12px; --radius-lg:20px; --radius-pill:999px;
+  --shadow:0 1px 2px rgb(20 15 10/.06),0 8px 24px rgb(20 15 10/.08);
+  color-scheme:light;
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){ --bg:#0B0B0F; --surface:#141419; --surface-2:#1C1C23; --border:#2C2C36; --text:#F5F5F7; --text-muted:#A1A1AA; --accent-text:#FF9A4D; --success:#4ADE80; --danger:#FF6B6B; --focus:#FF9A4D; --shadow:0 8px 32px rgb(0 0 0/.45); color-scheme:dark; }}
+:root[data-theme="dark"]{ --bg:#0B0B0F; --surface:#141419; --surface-2:#1C1C23; --border:#2C2C36; --text:#F5F5F7; --text-muted:#A1A1AA; --accent-text:#FF9A4D; --success:#4ADE80; --danger:#FF6B6B; --focus:#FF9A4D; --shadow:0 8px 32px rgb(0 0 0/.45); color-scheme:dark; }
+body{background:var(--bg);color:var(--text);font-family:var(--font-ui)}
+h1,h2,h3{font-family:var(--font-display);letter-spacing:-.025em}
+a{color:var(--accent-text)}
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.btn-primary{background:var(--primary);color:var(--on-primary);border:0;border-radius:var(--radius-pill);padding:12px 22px;font-weight:700;cursor:pointer}
+.btn-primary:hover{background:var(--primary-hover)}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg);padding:24px}
+/* <span class="logo" role="img" aria-label="Mimosa"></span> */
+.logo{display:inline-block;width:150px;aspect-ratio:120/120;background:url(/logo/mimosa-horizontal-light.svg) center/contain no-repeat}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .logo{background-image:url(/logo/mimosa-horizontal-dark.svg)}}
+:root[data-theme="dark"] .logo{background-image:url(/logo/mimosa-horizontal-dark.svg)}

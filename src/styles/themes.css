@@ -1,0 +1,6 @@
+@import 'tailwindcss';
+
+:root[data-theme='dark'] { --bg: #0D0D0F; --surface: #141417; --line: #27272C; --text: #ECECE8; --accent: #FF7A1A; }
+:root[data-theme='light'] { --bg: #F3F1EC; --surface: #FAF9F6; --line: #D5D0C5; --text: #18181A; --accent: #FF7A1A; }
+:root[data-theme='olive'] { --bg: #131612; --surface: #1A1E18; --line: #30382C; --text: #E9ECE4; --accent: #FF8C36; }
+:root[data-theme='oled'] { --bg: #000000; --surface: #050505; --line: #2E2E2E; --text: #FFFFFF; --accent: #FF7A1A; }
