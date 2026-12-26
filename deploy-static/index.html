@@ -2476,9 +2476,23 @@
     });
     window.addEventListener('pointermove', e => {
       if (!drag) return;
-      const r = tlCv.getBoundingClientRect(), x = e.clientX - r.left, dt = (x - (drag.sx || 0)) / state.tlZoom;
+      const r = tlCv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, dt = (x - (drag.sx || 0)) / state.tlZoom;
       if (drag.type === 'scrub') { state.playhead = clamp(x / state.tlZoom, 0, state.duration, 0); updTC(); renderTimeline(); renderFrame(); }
-      else if (drag.type === 'mv') { drag.c.start = Math.max(0, Number(snapTime(drag.os + dt, drag.c.id).toFixed(2))); renderTimeline(); renderFrame(); }
+      else if (drag.type === 'mv') {
+        drag.c.start = Math.max(0, Number(snapTime(drag.os + dt, drag.c.id).toFixed(2)));
+        const ti = clamp(Math.floor((y - RH) / (state.trackH || 36)), 0, TRACKS.length - 1, 0);
+        const targetTr = TRACKS[ti];
+        const isAudioClip = drag.c.track.startsWith('A');
+        const targetIsAudio = targetTr.startsWith('A');
+        if (targetTr && targetTr !== drag.c.track && !state.tracksState[targetTr]?.locked) {
+          if ((isAudioClip && targetIsAudio) || (!isAudioClip && !targetIsAudio && targetTr !== 'T1') || (drag.c.track === 'T1' && targetTr === 'T1')) {
+            drag.c.track = targetTr;
+            renderClipProps();
+          }
+        }
+        state.dirty = true; updateHistUI();
+        renderTimeline(); renderFrame();
+      }
       else if (drag.type === 'te') { drag.c.duration = Math.max(0.4, Number((drag.od + dt).toFixed(2))); renderTimeline(); renderFrame(); }
       else if (drag.type === 'ts') { const cl = clamp(dt, -drag.os, drag.od - 0.4, 0); drag.c.start = Number((drag.os+cl).toFixed(2)); drag.c.duration = Number((drag.od-cl).toFixed(2)); renderTimeline(); renderFrame(); }
     });
@@ -2538,12 +2552,13 @@
       {k:'halation',l:'Halation',min:0,max:1,s:0.02}, {k:'bloom',l:'Bloom / Pro-Mist',min:0,max:1,s:0.02},
       {k:'vignette',l:'Vinheta Óptica',min:0,max:1,s:0.02}, {k:'chromaticAberration',l:'Aberração Crom.',min:0,max:1,s:0.02},
     ];
-    function buildSliders(id, defs, obj) {
+    function buildSliders(id, defs, stateKey) {
       const box = document.getElementById(id);
-      box.innerHTML = defs.map(d => `<div class="sl-row"><div class="sl-head"><span>${d.l}</span><span class="sl-val" id="v-${d.k}">${Number(obj[d.k]).toFixed(2)}</span></div><input type="range" id="c-${d.k}" min="${d.min}" max="${d.max}" step="${d.s}" value="${obj[d.k]}" /></div>`).join('');
+      const cur = state[stateKey];
+      box.innerHTML = defs.map(d => `<div class="sl-row"><div class="sl-head"><span>${d.l}</span><span class="sl-val" id="v-${d.k}">${Number(cur[d.k]).toFixed(2)}</span></div><input type="range" id="c-${d.k}" min="${d.min}" max="${d.max}" step="${d.s}" value="${cur[d.k]}" /></div>`).join('');
       defs.forEach(d => {
         const el = document.getElementById('c-'+d.k);
-        el.addEventListener('input', () => { obj[d.k] = parseFloat(el.value); document.getElementById('v-'+d.k).textContent = Number(el.value).toFixed(2); state.dirty = true; updateHistUI(); renderFrame(); });
+        el.addEventListener('input', () => { state[stateKey][d.k] = parseFloat(el.value); document.getElementById('v-'+d.k).textContent = Number(el.value).toFixed(2); state.dirty = true; updateHistUI(); renderFrame(); });
         el.addEventListener('change', () => pushHist());
       });
     }
@@ -3338,8 +3353,8 @@
     }
 
     initGL();
-    buildSliders('sl-basic', SL_BASIC, state.color);
-    buildSliders('sl-texture', SL_TEX, state.texture);
+    buildSliders('sl-basic', SL_BASIC, 'color');
+    buildSliders('sl-texture', SL_TEX, 'texture');
     bindWheel('w-lift','lift'); bindWheel('w-gamma','gamma'); bindWheel('w-gain','gain');
     bindCurveEditor(); bindHSLControls(); uploadCurveTexture(); drawCurveEditor(); renderHSLUI();
     renderTrackHeaders(); renderTransGrid(); renderAnimGrid(); renderCats(); renderLooks(); renderPool(); renderClipProps(); renderTxtList();
