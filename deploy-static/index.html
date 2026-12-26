@@ -541,6 +541,26 @@
     }
     .hsl-slider-hue::-webkit-slider-runnable-track { background: linear-gradient(90deg, #ef4444, #f59e0b, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ec4899); height: 4px; border-radius: 2px; }
 
+
+    /* Timeline Right-Click Context Menu */
+    .ctx-menu {
+      position: fixed; min-width: 210px; background: var(--surface);
+      border: 1px solid var(--line-strong); border-radius: 4px;
+      box-shadow: 0 14px 40px rgba(0,0,0,0.72); padding: 4px; z-index: 250; display: none;
+    }
+    .ctx-menu.open { display: block; }
+    .ctx-item {
+      width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      background: transparent; border: 0; border-radius: 3px; padding: 6px 8px;
+      font-size: 11px; color: var(--text); cursor: pointer; text-align: left;
+    }
+    .ctx-item:hover:not(:disabled) { background: var(--surface-3); }
+    .ctx-item:disabled { opacity: 0.35; cursor: not-allowed; }
+    .ctx-sep { height: 1px; background: var(--line); margin: 4px 0; }
+    .tl-headers { width: 158px; min-width: 158px; }
+    .tk-mv { width: 14px; height: 14px; font-size: 8px; line-height: 1; padding: 0; border: 0; background: transparent; color: var(--text-3); cursor: pointer; border-radius: 2px; }
+    .tk-mv:hover { background: var(--surface-3); color: var(--text); }
+
   </style>
 </head>
 <body>
@@ -1007,6 +1027,10 @@
             <button class="btn" id="btn-freeze" title="Congelar quadro 2s"><i data-lucide="snowflake" style="width:12px;height:12px;"></i>Freeze</button>
             <button class="btn" id="btn-marker" title="Adicionar marcador (M)"><i data-lucide="bookmark" style="width:12px;height:12px;"></i>Marcador</button>
             <button class="btn active" id="btn-snap" title="Imã / Snap nos cortes (S)"><i data-lucide="magnet" style="width:12px;height:12px;"></i>Snap</button>
+            <span style="width:1px;height:14px;background:var(--line);margin:0 2px;"></span>
+            <button class="btn" id="btn-add-tv" title="Adicionar nova trilha de vídeo">+ Vídeo</button>
+            <button class="btn" id="btn-add-tt" title="Adicionar nova trilha de título">+ Título</button>
+            <button class="btn" id="btn-add-ta" title="Adicionar nova trilha de áudio">+ Áudio</button>
           </div>
           <div style="display:flex;align-items:center;gap:5px;">
             <button class="p-btn" id="btn-th-down" title="Diminuir altura das trilhas">H-</button>
@@ -1135,6 +1159,17 @@
     </div>
   </div>
 
+    <div class="ctx-menu" id="clip-ctx-menu" role="menu">
+    <button class="ctx-item" id="ctx-copy-fx"><span>Copiar Edições (Cor / FX)</span><span class="menu-kbd"></span></button>
+    <button class="ctx-item" id="ctx-paste-fx"><span>Colar Edições</span><span class="menu-kbd"></span></button>
+    <div class="ctx-sep"></div>
+    <button class="ctx-item" id="ctx-dup"><span>Duplicar Clipe</span><span class="menu-kbd">Ctrl+D</span></button>
+    <button class="ctx-item" id="ctx-split"><span>Cortar no Playhead</span><span class="menu-kbd">B</span></button>
+    <button class="ctx-item" id="ctx-reset-grade"><span>Resetar Cor deste Clipe</span><span class="menu-kbd"></span></button>
+    <div class="ctx-sep"></div>
+    <button class="ctx-item" id="ctx-del" style="color:#f87171;"><span>Excluir Clipe</span><span class="menu-kbd">Del</span></button>
+  </div>
+
   <div class="toasts" id="toasts"></div>
   <div id="vid-pool" class="hidden"></div>
 
@@ -1170,20 +1205,47 @@
        ============================================================ */
     const DB_NAME = 'mimosa-projects-db';
     const STORE_RECENT = 'recent';
+    const STORE_MEDIA = 'media';
 
     function openDB() {
       return new Promise((resolve, reject) => {
         if (!('indexedDB' in window)) return reject(new Error('No IndexedDB'));
-        const req = indexedDB.open(DB_NAME, 1);
+        const req = indexedDB.open(DB_NAME, 2);
         req.onupgradeneeded = () => {
           const db = req.result;
           if (!db.objectStoreNames.contains(STORE_RECENT)) {
             db.createObjectStore(STORE_RECENT, { keyPath: 'id' });
           }
+          if (!db.objectStoreNames.contains(STORE_MEDIA)) {
+            db.createObjectStore(STORE_MEDIA, { keyPath: 'id' });
+          }
         };
         req.onsuccess = () => resolve(req.result);
         req.onerror = () => reject(req.error);
       });
+    }
+
+    async function dbPutMedia(record) {
+      try {
+        const db = await openDB();
+        await new Promise((res, rej) => {
+          const tx = db.transaction(STORE_MEDIA, 'readwrite');
+          tx.objectStore(STORE_MEDIA).put(record);
+          tx.oncomplete = res; tx.onerror = rej;
+        });
+      } catch (e) {}
+    }
+
+    async function dbGetMedia(id) {
+      try {
+        const db = await openDB();
+        return await new Promise((res) => {
+          const tx = db.transaction(STORE_MEDIA, 'readonly');
+          const req = tx.objectStore(STORE_MEDIA).get(id);
+          req.onsuccess = () => res(req.result || null);
+          req.onerror = () => res(null);
+        });
+      } catch (e) { return null; }
     }
 
     async function dbPutRecent(entry) {
@@ -1229,6 +1291,76 @@
        33 PRESETS AUTORAIS
        ============================================================ */
     const PRESETS = [
+      // 10 Novos Looks Cinematográficos (Com Curvas, HSL Seletivo, Rodas e Óptica Completos)
+      { id:'montmartre_esmeralda', name:'Montmartre Esmeralda', category:'classicos', aspectRatioHint:'2.39:1', defaultIntensity:0.95,
+        color:{exposure:0.06,contrast:1.18,highlights:0.14,shadows:-0.08,temperature:0.24,tint:-0.12,saturation:1.22,vibrance:0.22,matte:0.05},
+        wheels:{lift:[-0.04,0.03,-0.02],gamma:[0.03,0.02,-0.06],gain:[0.12,0.06,-0.08]},
+        texture:{grainIntensity:0.16,grainSize:1.1,halation:0.28,bloom:0.32,vignette:0.28,chromaticAberration:0.05},
+        curves:{luma:[0.04,0.28,0.54,0.78,0.97],r:[0.02,0.28,0.55,0.80,1.0],g:[0.04,0.27,0.53,0.76,0.96],b:[0.0,0.20,0.44,0.68,0.92]},
+        hsl:{h:[0.04,0.08,-0.12,0.10,0,0,0,0],s:[0.55,0.28,0.35,0.52,-0.25,-0.35,-0.4,-0.3],l:[-0.08,0.12,0.18,-0.10,0,-0.08,0,0]} },
+
+      { id:'codigo_esmeralda', name:'Código Esmeralda 99', category:'scifi', aspectRatioHint:'2.39:1', defaultIntensity:1.0,
+        color:{exposure:-0.06,contrast:1.34,highlights:0.06,shadows:-0.22,temperature:-0.26,tint:-0.42,saturation:0.78,vibrance:-0.18,matte:0.02},
+        wheels:{lift:[-0.08,0.05,-0.04],gamma:[-0.10,0.12,-0.05],gain:[-0.06,0.11,-0.06]},
+        texture:{grainIntensity:0.18,grainSize:1.0,halation:0.14,bloom:0.22,vignette:0.42,chromaticAberration:0.12},
+        curves:{luma:[0.0,0.19,0.48,0.79,0.98],r:[0.0,0.16,0.42,0.71,0.92],g:[0.02,0.27,0.56,0.82,1.0],b:[0.0,0.20,0.46,0.74,0.93]},
+        hsl:{h:[0,0,0.18,0.08,-0.12,0,0,0],s:[-0.65,-0.42,-0.25,0.42,-0.18,-0.48,-0.6,-0.7],l:[-0.15,-0.06,0.05,0.16,0.04,-0.12,-0.15,-0.2]} },
+
+      { id:'fronteira_oeste', name:'Fronteira Oeste', category:'classicos', aspectRatioHint:'2.39:1', defaultIntensity:0.92,
+        color:{exposure:0.04,contrast:1.14,highlights:-0.10,shadows:-0.06,temperature:0.22,tint:0.04,saturation:0.72,vibrance:-0.15,matte:0.06},
+        wheels:{lift:[0.02,0.01,-0.02],gamma:[0.05,0.03,-0.05],gain:[0.09,0.05,-0.08]},
+        texture:{grainIntensity:0.24,grainSize:1.25,halation:0.10,bloom:0.12,vignette:0.32,chromaticAberration:0.04},
+        curves:{luma:[0.05,0.26,0.50,0.73,0.94],r:[0.06,0.28,0.52,0.76,0.96],g:[0.05,0.26,0.50,0.73,0.93],b:[0.03,0.22,0.45,0.67,0.86]},
+        hsl:{h:[0.05,0.04,-0.08,-0.18,0,0,0,0],s:[-0.18,-0.15,-0.22,-0.45,-0.38,-0.35,-0.5,-0.5],l:[0.0,0.08,0.10,-0.08,-0.05,-0.10,0,0]} },
+
+      { id:'poeira_juarez', name:'Poeira de Juárez', category:'classicos', aspectRatioHint:'2.39:1', defaultIntensity:0.96,
+        color:{exposure:-0.04,contrast:1.28,highlights:0.10,shadows:-0.20,temperature:0.32,tint:-0.04,saturation:0.84,vibrance:-0.10,matte:0.03},
+        wheels:{lift:[-0.05,-0.02,0.03],gamma:[0.07,0.03,-0.08],gain:[0.15,0.08,-0.10]},
+        texture:{grainIntensity:0.22,grainSize:1.15,halation:0.18,bloom:0.14,vignette:0.46,chromaticAberration:0.06},
+        curves:{luma:[0.02,0.20,0.49,0.76,0.97],r:[0.03,0.24,0.54,0.81,1.0],g:[0.02,0.21,0.50,0.75,0.95],b:[0.01,0.17,0.41,0.64,0.84]},
+        hsl:{h:[0.06,0.02,-0.08,-0.22,-0.08,0.04,0,0],s:[0.15,0.32,0.18,-0.52,-0.28,-0.20,-0.55,-0.55],l:[-0.08,0.08,0.12,-0.14,-0.10,-0.14,0,0]} },
+
+      { id:'veludo_hk', name:'Veludo Hong Kong', category:'indie', aspectRatioHint:'1.85:1', defaultIntensity:0.95,
+        color:{exposure:-0.08,contrast:1.22,highlights:0.08,shadows:-0.14,temperature:0.18,tint:-0.10,saturation:1.28,vibrance:0.16,matte:0.06},
+        wheels:{lift:[-0.04,0.03,-0.02],gamma:[0.09,-0.02,-0.06],gain:[0.16,0.05,-0.09]},
+        texture:{grainIntensity:0.32,grainSize:1.4,halation:0.48,bloom:0.42,vignette:0.40,chromaticAberration:0.10},
+        curves:{luma:[0.05,0.23,0.48,0.76,0.96],r:[0.07,0.28,0.55,0.83,1.0],g:[0.04,0.24,0.48,0.72,0.92],b:[0.02,0.18,0.39,0.64,0.85]},
+        hsl:{h:[-0.04,0.04,-0.06,0.12,0,0,0,0],s:[0.62,0.34,0.28,0.32,-0.25,-0.30,-0.2,0.18],l:[-0.10,0.08,0.10,-0.14,-0.12,-0.18,0,0]} },
+
+      { id:'norte_nublado', name:'Norte Nublado', category:'indie', aspectRatioHint:'2.39:1', defaultIntensity:0.92,
+        color:{exposure:-0.02,contrast:1.16,highlights:-0.08,shadows:-0.10,temperature:-0.42,tint:-0.14,saturation:0.68,vibrance:-0.18,matte:0.07},
+        wheels:{lift:[-0.06,0.02,0.08],gamma:[-0.06,0.01,0.07],gain:[-0.08,0.0,0.08]},
+        texture:{grainIntensity:0.20,grainSize:1.15,halation:0.08,bloom:0.24,vignette:0.34,chromaticAberration:0.04},
+        curves:{luma:[0.06,0.25,0.49,0.73,0.94],r:[0.04,0.21,0.44,0.68,0.89],g:[0.06,0.26,0.50,0.74,0.94],b:[0.09,0.30,0.55,0.79,0.98]},
+        hsl:{h:[0,0,0,0.12,-0.05,-0.06,0,0],s:[-0.45,-0.35,-0.45,0.22,0.18,0.28,-0.4,-0.45],l:[-0.05,-0.02,0.0,-0.12,0.05,-0.04,0,0]} },
+
+      { id:'duna_furia', name:'Duna de Fúria', category:'classicos', aspectRatioHint:'2.39:1', defaultIntensity:1.0,
+        color:{exposure:0.08,contrast:1.38,highlights:0.20,shadows:-0.22,temperature:0.28,tint:0.02,saturation:1.42,vibrance:0.24,matte:0.0},
+        wheels:{lift:[-0.08,0.02,0.09],gamma:[0.08,0.02,-0.08],gain:[0.18,0.08,-0.12]},
+        texture:{grainIntensity:0.18,grainSize:1.1,halation:0.22,bloom:0.16,vignette:0.36,chromaticAberration:0.08},
+        curves:{luma:[0.0,0.18,0.50,0.81,1.0],r:[0.0,0.20,0.56,0.85,1.0],g:[0.0,0.18,0.50,0.79,0.98],b:[0.02,0.22,0.46,0.72,0.94]},
+        hsl:{h:[0.04,0.0,-0.08,-0.25,0.02,-0.05,0,0],s:[0.48,0.68,0.45,-0.40,0.45,0.52,-0.4,-0.4],l:[-0.05,0.12,0.18,-0.10,0.08,-0.06,0,0]} },
+
+      { id:'pastel_alpino', name:'Pastel Alpino', category:'indie', aspectRatioHint:'4:3', defaultIntensity:0.90,
+        color:{exposure:0.12,contrast:1.04,highlights:0.16,shadows:0.14,temperature:0.10,tint:0.18,saturation:1.14,vibrance:0.20,matte:0.11},
+        wheels:{lift:[0.04,0.01,0.05],gamma:[0.06,-0.01,0.03],gain:[0.12,0.04,0.08]},
+        texture:{grainIntensity:0.14,grainSize:1.0,halation:0.12,bloom:0.20,vignette:0.18,chromaticAberration:0.03},
+        curves:{luma:[0.09,0.31,0.55,0.78,0.96],r:[0.11,0.34,0.58,0.81,0.98],g:[0.08,0.30,0.53,0.76,0.95],b:[0.10,0.32,0.57,0.80,0.97]},
+        hsl:{h:[-0.08,0.05,0.04,0.10,0.04,-0.06,-0.08,-0.05],s:[0.38,0.22,0.28,-0.12,0.22,0.30,0.35,0.42],l:[0.16,0.12,0.18,0.10,0.14,0.14,0.18,0.18]} },
+
+      { id:'chuva_septima', name:'Chuva Séptima', category:'terror', aspectRatioHint:'2.39:1', defaultIntensity:1.0,
+        color:{exposure:-0.14,contrast:1.44,highlights:-0.08,shadows:-0.28,temperature:-0.08,tint:-0.16,saturation:0.42,vibrance:-0.28,matte:0.04},
+        wheels:{lift:[-0.04,0.02,-0.04],gamma:[-0.02,0.03,-0.05],gain:[0.02,0.04,-0.06]},
+        texture:{grainIntensity:0.38,grainSize:1.5,halation:0.12,bloom:0.16,vignette:0.54,chromaticAberration:0.08},
+        curves:{luma:[0.02,0.16,0.44,0.72,0.92],r:[0.01,0.15,0.43,0.70,0.90],g:[0.02,0.18,0.47,0.74,0.93],b:[0.01,0.14,0.39,0.65,0.86]},
+        hsl:{h:[0,0,0.10,0.08,0,0,0,0],s:[-0.55,-0.45,-0.32,-0.25,-0.55,-0.60,-0.7,-0.7],l:[-0.18,-0.08,-0.04,-0.12,-0.10,-0.16,-0.18,-0.2]} },
+
+      { id:'neon_noturno', name:'Neon Noturno 84', category:'scifi', aspectRatioHint:'2.39:1', defaultIntensity:0.96,
+        color:{exposure:-0.06,contrast:1.30,highlights:0.16,shadows:-0.22,temperature:-0.12,tint:0.24,saturation:1.34,vibrance:0.22,matte:0.04},
+        wheels:{lift:[-0.05,0.02,0.09],gamma:[0.04,-0.02,0.06],gain:[0.14,0.02,0.12]},
+        texture:{grainIntensity:0.24,grainSize:1.2,halation:0.46,bloom:0.44,vignette:0.44,chromaticAberration:0.16},
+        curves:{luma:[0.03,0.20,0.48,0.78,0.98],r:[0.05,0.22,0.52,0.82,1.0],g:[0.02,0.19,0.45,0.74,0.94],b:[0.07,0.27,0.56,0.85,1.0]},
+        hsl:{h:[-0.06,0.02,0,0,0.02,-0.04,-0.06,0.04],s:[0.42,0.25,0.15,-0.25,0.58,0.54,0.52,0.68],l:[-0.04,0.08,0.06,-0.12,0.12,0.08,0.08,0.16]} },
       { id:'skate_bay1000', name:'Bay Area 1000', category:'skate', aspectRatioHint:'4:3', defaultIntensity:0.9, color:{exposure:0.05,contrast:1.24,highlights:0.1,shadows:-0.15,temperature:-0.18,tint:0.06,saturation:1.08,vibrance:0.1}, wheels:{lift:[-0.04,0.01,0.06],gamma:[0.02,0.01,-0.02],gain:[0.04,0.02,-0.03]}, texture:{grainIntensity:0.22,grainSize:1.6,halation:0.12,bloom:0.08,vignette:0.56,chromaticAberration:0.2} },
       { id:'skate_magma', name:'Magma Raw', category:'skate', defaultIntensity:0.86, color:{exposure:-0.05,contrast:1.3,highlights:0.15,shadows:-0.2,temperature:0.22,tint:0.08,saturation:1.26,vibrance:0.16}, wheels:{lift:[0.03,-0.01,-0.03],gamma:[0.04,0,-0.02],gain:[0.06,0.01,-0.04]}, texture:{grainIntensity:0.34,grainSize:2.0,halation:0.34,bloom:0.14,vignette:0.32,chromaticAberration:0.12} },
       { id:'skate_cimento35', name:'Cimento 35mm', category:'skate', defaultIntensity:0.85, color:{exposure:0.06,contrast:1.12,highlights:-0.08,shadows:0.12,temperature:0.04,tint:-0.02,saturation:1.08,vibrance:0.14}, wheels:{lift:[-0.02,0.01,0.02],gamma:[0,0.01,0],gain:[0.03,0.01,-0.01]}, texture:{grainIntensity:0.16,grainSize:0.7,halation:0.1,bloom:0.22,vignette:0.16,chromaticAberration:0.04} },
@@ -1299,7 +1431,8 @@
       color: { ...DEF_COLOR }, wheels: { lift:[0,0,0], gamma:[0,0,0], gain:[0,0,0] }, texture: { ...DEF_TEX },
       media: [],
       clips: [],
-      selectedClipId: null, tlZoom: 64, trackH: 36, snap: true, showGizmo: true, loop: false, binFilter: '', clipboard: null, activeCat: 'todos',
+      tracks: ['T1','V2','V1','A1','A2'],
+      selectedClipId: null, tlZoom: 64, trackH: 36, snap: true, showGizmo: true, loop: false, binFilter: '', clipboard: null, fxClipboard: null, activeCat: 'todos',
       trSide: 'in', trDuration: 0.6,
       markers: [],
       tracksState: {
@@ -1320,6 +1453,58 @@
       history: [], future: [], dirty: false,
     };
 
+
+    /* Per-clip grading helper: returns active clip's own grade or global state */
+    function makeGradeClone(srcObj) {
+      return {
+        presetId: srcObj.activePresetId ?? srcObj.presetId ?? null,
+        intensity: srcObj.intensity ?? 1,
+        color: { ...DEF_COLOR, ...(srcObj.color || {}) },
+        wheels: {
+          lift: [...(srcObj.wheels?.lift || [0,0,0])],
+          gamma: [...(srcObj.wheels?.gamma || [0,0,0])],
+          gain: [...(srcObj.wheels?.gain || [0,0,0])],
+        },
+        texture: { ...DEF_TEX, ...(srcObj.texture || {}) },
+        curves: srcObj.curves ? safeJson(JSON.stringify(srcObj.curves)) : makeDefaultCurves(),
+        hsl: srcObj.hsl ? safeJson(JSON.stringify(srcObj.hsl)) : makeDefaultHSL(),
+      };
+    }
+
+    function ensureClipGrade(c) {
+      if (!c.grade) c.grade = makeGradeClone(state);
+      return c.grade;
+    }
+
+    function syncSelectedClipGradeToState() {
+      const c = state.clips.find(x => x.id === state.selectedClipId);
+      if (!c || !c.grade) return;
+      state.activePresetId = c.grade.presetId ?? null;
+      state.intensity = c.grade.intensity ?? 1;
+      state.color = { ...DEF_COLOR, ...c.grade.color };
+      state.wheels = { lift:[...c.grade.wheels.lift], gamma:[...c.grade.wheels.gamma], gain:[...c.grade.wheels.gain] };
+      state.texture = { ...DEF_TEX, ...c.grade.texture };
+      state.curves = safeJson(JSON.stringify(c.grade.curves));
+      state.hsl = safeJson(JSON.stringify(c.grade.hsl));
+    }
+
+    function commitStateGradeToSelectedClip() {
+      const c = state.clips.find(x => x.id === state.selectedClipId);
+      if (!c) return;
+      c.grade = makeGradeClone(state);
+    }
+
+    function getActiveVisualGradeAtPlayhead() {
+      // Find topmost visible V/T clip under playhead with a grade
+      const visualTracks = state.tracks.filter(t => !t.startsWith('A'));
+      for (const tr of visualTracks) {
+        if (tr.startsWith('T') || !isTrackAudibleOrVisible(tr)) continue;
+        const c = state.clips.find(x => x.track === tr && state.playhead >= x.start && state.playhead < x.start + x.duration);
+        if (c && c.grade) return c.grade;
+      }
+      return state;
+    }
+
     const toast = msg => {
       const box = document.getElementById('toasts');
       const el = document.createElement('div');
@@ -1334,6 +1519,8 @@
       activePresetId: state.activePresetId, intensity: state.intensity,
       color: state.color, wheels: state.wheels, texture: state.texture, curves: state.curves, hsl: state.hsl,
       clips: state.clips.map(c => ({ ...c })),
+      tracks: [...state.tracks],
+      tracksState: safeJson(JSON.stringify(state.tracksState)),
       markers: state.markers.map(m => ({ ...m })),
       updatedAt: new Date().toISOString()
     });
@@ -1371,9 +1558,15 @@
           if (Array.isArray(raw.hsl[k]) && raw.hsl[k].length === 8) out.hsl[k] = raw.hsl[k].map(v => clamp(v, -1, 1, 0));
         });
       }
+      if (Array.isArray(raw.tracks) && raw.tracks.length >= 1) {
+        out.tracks = raw.tracks.slice(0, 20).map(t => safeName(String(t), 'V1'));
+      }
+      if (raw.tracksState && typeof raw.tracksState === 'object') {
+        out.tracksState = safeJson(JSON.stringify(raw.tracksState));
+      }
       if (Array.isArray(raw.clips)) {
         out.clips = raw.clips.slice(0, SEC.MAX_CLIPS)
-          .filter(c => c && typeof c === 'object' && SEC.TRACKS.has(c.track))
+          .filter(c => c && typeof c === 'object' && typeof c.track === 'string' && /^[TVA]\d{1,2}$/.test(c.track))
           .map((c, i) => ({
             id: safeName(c.id || ('c_' + i), 'c_' + i),
             mediaId: typeof c.mediaId === 'string' ? safeName(c.mediaId, '') : null,
@@ -1400,6 +1593,7 @@
             color: typeof c.color === 'string' ? c.color.slice(0, 12) : '#F8F8F4',
             font: typeof c.font === 'string' ? c.font.slice(0, 40) : 'Plus Jakarta Sans',
             txtBg: Boolean(c.txtBg), txtAnim: typeof c.txtAnim === 'string' ? c.txtAnim.slice(0, 20) : 'fade',
+            grade: c.grade && typeof c.grade === 'object' ? makeGradeClone(c.grade) : null,
           }));
       }
       return out;
@@ -1502,6 +1696,54 @@
       updateHistUI();
       await persistRecentRecord();
       toast(`Baixado: ${suggested}`);
+    }
+
+
+    async function rehydrateProjectMedia() {
+      const pool = document.getElementById('vid-pool');
+      const neededIds = [...new Set(state.clips.map(c => c.mediaId).filter(Boolean))];
+      let restored = 0, missing = 0;
+      for (const mid of neededIds) {
+        if (state.media.some(m => m.id === mid)) continue;
+        // Auto-regenerate built-in solids/bars
+        if (mid.startsWith('m_gen_')) {
+          const clipRef = state.clips.find(c => c.mediaId === mid);
+          const isBars = (clipRef?.label || '').toLowerCase().includes('bars');
+          const cv = document.createElement('canvas'); cv.width = 1280; cv.height = 720;
+          const cx = cv.getContext('2d');
+          if (!isBars) { cx.fillStyle = '#09090B'; cx.fillRect(0, 0, 1280, 720); }
+          else {
+            const cols = ['#ECECE8','#EAB308','#06B6D4','#22C55E','#D946EF','#EF4444','#2563EB'];
+            cols.forEach((col, i) => { cx.fillStyle = col; cx.fillRect(i * (1280/7), 0, Math.ceil(1280/7)+1, 520); });
+            cx.fillStyle = '#09090B'; cx.fillRect(0, 520, 1280, 200);
+          }
+          const url = cv.toDataURL('image/png');
+          const img = new Image(); img.src = url;
+          await new Promise(r => { img.onload = r; img.onerror = r; });
+          state.media.push({ id: mid, name: isBars ? 'Color Bars Rec.709' : 'Sólido Preto', kind: 'image', el: img, thumb: url, width: 1280, height: 720, duration: 6 });
+          restored++; continue;
+        }
+        const rec = await dbGetMedia(mid);
+        if (!rec || !rec.blob) { missing++; continue; }
+        const url = URL.createObjectURL(rec.blob); SEC.urls.add(url);
+        if (rec.kind === 'video') {
+          const v = document.createElement('video'); v.src = url; v.playsInline = true; pool.appendChild(v);
+          await new Promise(r => { v.onloadedmetadata = r; v.onerror = r; setTimeout(r, 1500); });
+          state.media.push({ id: mid, name: rec.name, kind: 'video', el: v, width: v.videoWidth || rec.width || 1280, height: v.videoHeight || rec.height || 720, duration: v.duration || rec.duration || 8 });
+          restored++;
+        } else if (rec.kind === 'image') {
+          const img = new Image(); img.src = url;
+          await new Promise(r => { img.onload = r; img.onerror = r; });
+          state.media.push({ id: mid, name: rec.name, kind: 'image', el: img, thumb: url, width: img.naturalWidth || rec.width || 1280, height: img.naturalHeight || rec.height || 720, duration: rec.duration || 5 });
+          restored++;
+        } else {
+          state.media.push({ id: mid, name: rec.name, kind: 'audio', duration: rec.duration || 15 });
+          restored++;
+        }
+      }
+      renderPool(); renderFrame(); updateScopes(true);
+      if (restored) toast(`${restored} mídia(s) restaurada(s) localmente`);
+      if (missing) toast(`${missing} mídia(s) não encontrada(s) neste navegador (importe novamente)`);
     }
 
     function applyLoadedProject(data, handle = null) {
@@ -1911,14 +2153,17 @@
       const box = document.getElementById('tl-headers');
       if (!box) return;
       const spacer = `<div class="tl-h-spacer"><span id="tl-fps-lbl">${state.fps} FPS</span><span style="color:var(--accent-text);" id="mk-count">${state.markers.length ? state.markers.length + ' mk' : ''}</span></div>`;
-      const rows = TRACKS.map(tr => {
+      const rows = state.tracks.map(tr => {
         const ts = state.tracksState[tr];
         return `<div class="tl-h">
           <div class="tl-h-info"><code>${tr}</code><span>${ts.label}</span></div>
           <div class="tl-h-btns">
+            <button class="tk-mv" data-tk-act="up" data-tk="${tr}" title="Mover trilha para cima">&uarr;</button>
+            <button class="tk-mv" data-tk-act="dn" data-tk="${tr}" title="Mover trilha para baixo">&darr;</button>
             <button class="tk-btn ${ts.muted?'muted':''}" data-tk-act="mute" data-tk="${tr}" title="Silenciar / Ocultar faixa">M</button>
             <button class="tk-btn ${ts.solo?'solo':''}" data-tk-act="solo" data-tk="${tr}" title="Solo">S</button>
             <button class="tk-btn ${ts.locked?'locked':''}" data-tk-act="lock" data-tk="${tr}" title="Travar / Destravar faixa">L</button>
+            ${state.tracks.length > 1 && !['V1'].includes(tr) ? `<button class="tk-mv" data-tk-act="del" data-tk="${tr}" title="Remover trilha">&times;</button>` : ''}
           </div>
         </div>`;
       }).join('');
@@ -1926,9 +2171,16 @@
       box.querySelectorAll('[data-tk-act]').forEach(b => b.addEventListener('click', () => {
         const tr = b.dataset.tk, act = b.dataset.tkAct;
         const ts = state.tracksState[tr]; if (!ts) return;
+        const idx = state.tracks.indexOf(tr);
         if (act === 'mute') ts.muted = !ts.muted;
-        if (act === 'solo') ts.solo = !ts.solo;
-        if (act === 'lock') ts.locked = !ts.locked;
+        else if (act === 'solo') ts.solo = !ts.solo;
+        else if (act === 'lock') ts.locked = !ts.locked;
+        else if (act === 'up' && idx > 0) { const tmp = state.tracks[idx-1]; state.tracks[idx-1] = tr; state.tracks[idx] = tmp; state.dirty = true; }
+        else if (act === 'dn' && idx >= 0 && idx < state.tracks.length - 1) { const tmp = state.tracks[idx+1]; state.tracks[idx+1] = tr; state.tracks[idx] = tmp; state.dirty = true; }
+        else if (act === 'del') {
+          if (state.clips.some(c => c.track === tr)) { toast('Esvazie os clipes desta trilha antes de remover'); return; }
+          state.tracks.splice(idx, 1); delete state.tracksState[tr]; state.dirty = true;
+        }
         renderTrackHeaders(); renderTimeline(); renderFrame();
       }));
     }
@@ -2165,7 +2417,7 @@
       lastRenderedRects = [];
       sCtx.fillStyle = '#050506'; sCtx.fillRect(0, 0, w, h);
 
-      ['V1','V2'].forEach(tr => {
+      state.tracks.filter(t => t.startsWith('V')).slice().reverse().forEach(tr => {
         if (!isTrackAudibleOrVisible(tr)) return;
         const c = state.clips.find(x => x.track === tr && state.playhead >= x.start && state.playhead < x.start + x.duration);
         if (!c) return;
@@ -2279,8 +2531,8 @@
         }
       });
 
-      if (isTrackAudibleOrVisible('T1')) {
-        state.clips.filter(c => c.track === 'T1' && state.playhead >= c.start && state.playhead < c.start + c.duration).forEach(tc => {
+      state.tracks.filter(t => t.startsWith('T') && isTrackAudibleOrVisible(t)).slice().reverse().forEach(tTr => {
+        state.clips.filter(c => c.track === tTr && state.playhead >= c.start && state.playhead < c.start + c.duration).forEach(tc => {
           const el = state.playhead - tc.start, rem = (tc.start + tc.duration) - state.playhead;
           let txt = tc.text || tc.label, alpha = tc.opacity ?? 1, yShift = 0, sc = 1;
           const anim = tc.txtAnim || 'fade';
@@ -2320,7 +2572,7 @@
           sCtx.fillText(txt, 0, 0);
           sCtx.restore();
         });
-      }
+      });
 
       if (hasGL && gl && prog) {
         gl.viewport(0, 0, pvCanvas.width, pvCanvas.height); gl.useProgram(prog);
@@ -2331,11 +2583,16 @@
         gl.uniform1fv(U.u_hslS, new Float32Array(state.hsl.s));
         gl.uniform1fv(U.u_hslL, new Float32Array(state.hsl.l));
         gl.uniform1fv(U.u_hslCenters, new Float32Array(HSL_BANDS.map(b => b.center)));
-        gl.uniform1f(U.u_int, state.intensity); gl.uniform1f(U.u_t, state.playhead); gl.uniform1f(U.u_cmp, state.compare ? 1 : 0); gl.uniform1f(U.u_spl, state.split);
-        gl.uniform1f(U.u_exp, state.color.exposure); gl.uniform1f(U.u_con, state.color.contrast); gl.uniform1f(U.u_hi, state.color.highlights); gl.uniform1f(U.u_sh, state.color.shadows);
-        gl.uniform1f(U.u_tmp, state.color.temperature); gl.uniform1f(U.u_tnt, state.color.tint); gl.uniform1f(U.u_sat, state.color.saturation); gl.uniform1f(U.u_vib, state.color.vibrance); gl.uniform1f(U.u_mat, state.color.matte || 0);
-        gl.uniform3fv(U.u_lift, state.wheels.lift); gl.uniform3fv(U.u_gamma, state.wheels.gamma); gl.uniform3fv(U.u_gain, state.wheels.gain);
-        gl.uniform1f(U.u_gr, state.texture.grainIntensity); gl.uniform1f(U.u_grS, state.texture.grainSize); gl.uniform1f(U.u_hal, state.texture.halation); gl.uniform1f(U.u_blm, state.texture.bloom); gl.uniform1f(U.u_vig, state.texture.vignette); gl.uniform1f(U.u_ca, state.texture.chromaticAberration);
+        const ag = getActiveVisualGradeAtPlayhead();
+        uploadCurveTextureFor(ag.curves || state.curves);
+        gl.uniform1fv(U.u_hslH, new Float32Array((ag.hsl || state.hsl).h));
+        gl.uniform1fv(U.u_hslS, new Float32Array((ag.hsl || state.hsl).s));
+        gl.uniform1fv(U.u_hslL, new Float32Array((ag.hsl || state.hsl).l));
+        gl.uniform1f(U.u_int, ag.intensity ?? state.intensity); gl.uniform1f(U.u_t, state.playhead); gl.uniform1f(U.u_cmp, state.compare ? 1 : 0); gl.uniform1f(U.u_spl, state.split);
+        gl.uniform1f(U.u_exp, ag.color.exposure); gl.uniform1f(U.u_con, ag.color.contrast); gl.uniform1f(U.u_hi, ag.color.highlights); gl.uniform1f(U.u_sh, ag.color.shadows);
+        gl.uniform1f(U.u_tmp, ag.color.temperature); gl.uniform1f(U.u_tnt, ag.color.tint); gl.uniform1f(U.u_sat, ag.color.saturation); gl.uniform1f(U.u_vib, ag.color.vibrance); gl.uniform1f(U.u_mat, ag.color.matte || 0);
+        gl.uniform3fv(U.u_lift, ag.wheels.lift); gl.uniform3fv(U.u_gamma, ag.wheels.gamma); gl.uniform3fv(U.u_gain, ag.wheels.gain);
+        gl.uniform1f(U.u_gr, ag.texture.grainIntensity); gl.uniform1f(U.u_grS, ag.texture.grainSize); gl.uniform1f(U.u_hal, ag.texture.halation); gl.uniform1f(U.u_blm, ag.texture.bloom); gl.uniform1f(U.u_vig, ag.texture.vignette); gl.uniform1f(U.u_ca, ag.texture.chromaticAberration);
         gl.drawArrays(gl.TRIANGLES, 0, 6);
       } else {
         pvCanvas.getContext('2d').drawImage(srcCanvas, 0, 0, pvCanvas.width, pvCanvas.height);
@@ -2350,7 +2607,7 @@
 
     /* Timeline Canvas 2D */
     const tlCv = document.getElementById('timeline-canvas'), tlCtx = tlCv.getContext('2d');
-    const TRACKS = ['T1','V2','V1','A1','A2'], RH = 24;
+    const RH = 24;
     const cssVar = k => getComputedStyle(document.documentElement).getPropertyValue(k).trim();
 
     function renderTimeline() {
@@ -2358,7 +2615,7 @@
       document.getElementById('editor-view').style.setProperty('--track-h', TH + 'px');
       let maxE = 20; state.clips.forEach(c => { if (c.start + c.duration > maxE) maxE = c.start + c.duration; });
       state.duration = Math.ceil(maxE + 3);
-      const pxS = state.tlZoom, W = Math.max(960, Math.ceil(state.duration * pxS) + 80), H = RH + TRACKS.length * TH;
+      const pxS = state.tlZoom, W = Math.max(960, Math.ceil(state.duration * pxS) + 80), H = RH + state.tracks.length * TH;
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       tlCv.style.width = W + 'px'; tlCv.style.height = H + 'px';
       if (tlCv.width !== W * dpr || tlCv.height !== H * dpr) { tlCv.width = W * dpr; tlCv.height = H * dpr; }
@@ -2376,7 +2633,7 @@
         tlCtx.fillText(`00:${String(s).padStart(2,'0')}`, x + 3, 12);
       }
       // Subtle grid lines for tracks
-      TRACKS.forEach((tr, i) => {
+      state.tracks.forEach((tr, i) => {
         const y = RH + i * TH;
         if (state.tracksState[tr]?.muted) {
           tlCtx.fillStyle = 'rgba(0,0,0,0.32)'; tlCtx.fillRect(0, y, W, TH);
@@ -2393,15 +2650,15 @@
         tlCtx.beginPath(); tlCtx.moveTo(mx+0.5, RH); tlCtx.lineTo(mx+0.5, H); tlCtx.stroke();
       });
 
-      const tCol = { T1:cssVar('--clip-t1'), V2:cssVar('--clip-v2'), V1:cssVar('--clip-v1'), A1:cssVar('--clip-a1'), A2:cssVar('--clip-a2') };
+      const trackCol = tr => tr.startsWith('T') ? cssVar('--clip-t1') : tr.startsWith('A') ? (tr==='A2'?cssVar('--clip-a2'):cssVar('--clip-a1')) : (tr==='V1'?cssVar('--clip-v1'):cssVar('--clip-v2'));
       state.clips.forEach(c => {
-        const ti = TRACKS.indexOf(c.track); if (ti < 0) return;
+        const ti = state.tracks.indexOf(c.track); if (ti < 0) return;
         const x = c.start * pxS, w = Math.max(12, c.duration * pxS), y = RH + ti * TH + 2, h = TH - 4;
         const locked = Boolean(state.tracksState[c.track]?.locked);
         const muted = !isTrackAudibleOrVisible(c.track);
         tlCtx.save();
         if (muted) tlCtx.globalAlpha = 0.4;
-        tlCtx.beginPath(); tlCtx.roundRect(x, y, w, h, 3); tlCtx.fillStyle = tCol[c.track]; tlCtx.fill(); tlCtx.clip();
+        tlCtx.beginPath(); tlCtx.roundRect(x, y, w, h, 3); tlCtx.fillStyle = trackCol(c.track); tlCtx.fill(); tlCtx.clip();
 
         if (c.track.startsWith('A')) {
           tlCtx.strokeStyle = 'rgba(255,255,255,0.48)'; tlCtx.lineWidth = 1; tlCtx.beginPath();
@@ -2463,10 +2720,10 @@
         state.playhead = hitMk ? hitMk.time : snapTime(t, null);
         drag = { type:'scrub' }; updTC(); renderTimeline(); renderFrame(); return;
       }
-      const tr = TRACKS[Math.floor((y - RH) / (state.trackH || 36))];
+      const tr = state.tracks[Math.floor((y - RH) / (state.trackH || 36))];
       const hit = state.clips.find(c => c.track === tr && t >= c.start && t <= c.start + c.duration);
       if (hit) {
-        state.selectedClipId = hit.id; renderClipProps(); renderTransGrid(); renderAnimGrid();
+        state.selectedClipId = hit.id; syncSelectedClipGradeToState(); syncUI(); renderLooks(); renderClipProps(); renderTransGrid(); renderAnimGrid();
         if (state.tracksState[hit.track]?.locked) { toast('Faixa travada (clique em L para destravar)'); renderTimeline(); return; }
         const cx = hit.start * state.tlZoom, ce = (hit.start + hit.duration) * state.tlZoom;
         drag = Math.abs(x-ce)<8 ? {type:'te',c:hit,od:hit.duration,sx:x} : Math.abs(x-cx)<8 ? {type:'ts',c:hit,os:hit.start,od:hit.duration,sx:x} : {type:'mv',c:hit,os:hit.start,sx:x};
@@ -2480,8 +2737,8 @@
       if (drag.type === 'scrub') { state.playhead = clamp(x / state.tlZoom, 0, state.duration, 0); updTC(); renderTimeline(); renderFrame(); }
       else if (drag.type === 'mv') {
         drag.c.start = Math.max(0, Number(snapTime(drag.os + dt, drag.c.id).toFixed(2)));
-        const ti = clamp(Math.floor((y - RH) / (state.trackH || 36)), 0, TRACKS.length - 1, 0);
-        const targetTr = TRACKS[ti];
+        const ti = clamp(Math.floor((y - RH) / (state.trackH || 36)), 0, state.tracks.length - 1, 0);
+        const targetTr = state.tracks[ti];
         const isAudioClip = drag.c.track.startsWith('A');
         const targetIsAudio = targetTr.startsWith('A');
         if (targetTr && targetTr !== drag.c.track && !state.tracksState[targetTr]?.locked) {
@@ -2529,9 +2786,12 @@
     function applyPreset(id) {
       const p = PRESETS.find(x => x.id === id); if (!p) return;
       pushHist(); state.activePresetId = p.id; state.intensity = p.defaultIntensity;
-      state.color = { ...DEF_COLOR, ...p.color, matte: 0 };
+      state.color = { ...DEF_COLOR, ...p.color };
       state.wheels = { lift:[...p.wheels.lift], gamma:[...p.wheels.gamma], gain:[...p.wheels.gain] };
       state.texture = { ...DEF_TEX, ...p.texture };
+      state.curves = p.curves ? safeJson(JSON.stringify(p.curves)) : makeDefaultCurves();
+      state.hsl = p.hsl ? safeJson(JSON.stringify(p.hsl)) : makeDefaultHSL();
+      commitStateGradeToSelectedClip();
       document.getElementById('look-active-lbl').textContent = 'Look: ' + p.name;
       syncUI(); renderLooks(); renderFrame(); updateScopes(true);
       const hb = document.getElementById('aspect-hint');
@@ -2558,7 +2818,7 @@
       box.innerHTML = defs.map(d => `<div class="sl-row"><div class="sl-head"><span>${d.l}</span><span class="sl-val" id="v-${d.k}">${Number(cur[d.k]).toFixed(2)}</span></div><input type="range" id="c-${d.k}" min="${d.min}" max="${d.max}" step="${d.s}" value="${cur[d.k]}" /></div>`).join('');
       defs.forEach(d => {
         const el = document.getElementById('c-'+d.k);
-        el.addEventListener('input', () => { state[stateKey][d.k] = parseFloat(el.value); document.getElementById('v-'+d.k).textContent = Number(el.value).toFixed(2); state.dirty = true; updateHistUI(); renderFrame(); });
+        el.addEventListener('input', () => { state[stateKey][d.k] = parseFloat(el.value); commitStateGradeToSelectedClip(); document.getElementById('v-'+d.k).textContent = Number(el.value).toFixed(2); state.dirty = true; updateHistUI(); renderFrame(); });
         el.addEventListener('change', () => pushHist());
       });
     }
@@ -2582,6 +2842,19 @@
       return clamp(v, 0, 1, 0);
     }
 
+    function uploadCurveTextureFor(curvesObj) {
+      if (!gl || !curveTex || !curvesObj) return;
+      const data = new Uint8Array(256 * 4);
+      for (let i = 0; i < 256; i++) {
+        const x = i / 255;
+        data[i*4]   = Math.round(evalCurveSpline(curvesObj.r, x) * 255);
+        data[i*4+1] = Math.round(evalCurveSpline(curvesObj.g, x) * 255);
+        data[i*4+2] = Math.round(evalCurveSpline(curvesObj.b, x) * 255);
+        data[i*4+3] = Math.round(evalCurveSpline(curvesObj.luma, x) * 255);
+      }
+      gl.bindTexture(gl.TEXTURE_2D, curveTex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, 256, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    }
     function uploadCurveTexture() {
       if (!gl || !curveTex) return;
       const data = new Uint8Array(256 * 4);
@@ -2666,14 +2939,14 @@
         const { nx, ny } = getVal(e);
         dragIdx = clamp(Math.round(nx * 4), 0, 4, 2);
         pushHist();
-        state.curves[state.activeCurveCh][dragIdx] = Number(ny.toFixed(3));
+        state.curves[state.activeCurveCh][dragIdx] = Number(ny.toFixed(3)); commitStateGradeToSelectedClip();
         uploadCurveTexture(); drawCurveEditor(); renderFrame();
         cv.setPointerCapture(e.pointerId);
       });
       cv.addEventListener('pointermove', e => {
         if (dragIdx < 0) return;
         const { ny } = getVal(e);
-        state.curves[state.activeCurveCh][dragIdx] = Number(ny.toFixed(3));
+        state.curves[state.activeCurveCh][dragIdx] = Number(ny.toFixed(3)); commitStateGradeToSelectedClip();
         state.dirty = true; updateHistUI();
         uploadCurveTexture(); drawCurveEditor(); renderFrame();
       });
@@ -2721,19 +2994,19 @@
     function bindHSLControls() {
       document.getElementById('c-hsl-h').addEventListener('input', e => {
         const v = parseInt(e.target.value, 10);
-        state.hsl.h[state.activeHslBand] = v / 35;
+        state.hsl.h[state.activeHslBand] = v / 35; commitStateGradeToSelectedClip();
         document.getElementById('v-hsl-h').textContent = (v > 0 ? '+' : '') + v + '°';
         state.dirty = true; updateHistUI(); renderFrame(); renderHSLUI();
       });
       document.getElementById('c-hsl-s').addEventListener('input', e => {
         const v = parseInt(e.target.value, 10);
-        state.hsl.s[state.activeHslBand] = v / 100;
+        state.hsl.s[state.activeHslBand] = v / 100; commitStateGradeToSelectedClip();
         document.getElementById('v-hsl-s').textContent = (v > 0 ? '+' : '') + v + '%';
         state.dirty = true; updateHistUI(); renderFrame(); renderHSLUI();
       });
       document.getElementById('c-hsl-l').addEventListener('input', e => {
         const v = parseInt(e.target.value, 10);
-        state.hsl.l[state.activeHslBand] = v / 100;
+        state.hsl.l[state.activeHslBand] = v / 100; commitStateGradeToSelectedClip();
         document.getElementById('v-hsl-l').textContent = (v > 0 ? '+' : '') + v + '%';
         state.dirty = true; updateHistUI(); renderFrame(); renderHSLUI();
       });
@@ -2750,21 +3023,38 @@
 
     function drawWheel(id, vec) {
       const c = document.getElementById(id), ctx = c.getContext('2d'), r = c.width / 2;
+      const maxR = r - 7;
       ctx.clearRect(0,0,c.width,c.height);
       for (let a = 0; a < 360; a++) {
         ctx.beginPath(); ctx.moveTo(r,r); ctx.arc(r,r,r-1,(a-1)*Math.PI/180,(a+1)*Math.PI/180); ctx.closePath();
-        const g = ctx.createRadialGradient(r,r,0,r,r,r-1); g.addColorStop(0,'#2c2c32'); g.addColorStop(1,`hsl(${a},72%,50%)`); ctx.fillStyle = g; ctx.fill();
+        const g = ctx.createRadialGradient(r,r,0,r,r,r-1); g.addColorStop(0,'#2c2c32'); g.addColorStop(1,`hsl(${a},76%,50%)`); ctx.fillStyle = g; ctx.fill();
       }
-      const dx = (vec[0]-vec[2])*r*1.5, dy = (-vec[1]+(vec[0]+vec[2])*0.5)*r*1.2;
-      ctx.beginPath(); ctx.arc(r+clamp(dx,-r+8,r-8,0), r+clamp(dy,-r+8,r-8,0), 6, 0, Math.PI*2); ctx.fillStyle='#fff'; ctx.fill(); ctx.strokeStyle='#000'; ctx.lineWidth=1.5; ctx.stroke();
+      // Exact 1-to-1 circular projection (handles reach top, bottom, left, right & all 360°)
+      let hx = ((vec[0] - vec[2]) / 0.5);
+      let hy = (-vec[1] / 0.25);
+      const len = Math.hypot(hx, hy);
+      if (len > 1) { hx /= len; hy /= len; }
+      const px = r + hx * maxR;
+      const py = r + hy * maxR;
+      ctx.beginPath(); ctx.arc(px, py, 6.5, 0, Math.PI*2); ctx.fillStyle='#fff'; ctx.fill(); ctx.strokeStyle='#000'; ctx.lineWidth=1.8; ctx.stroke();
     }
     const drawWheels = () => { drawWheel('w-lift',state.wheels.lift); drawWheel('w-gamma',state.wheels.gamma); drawWheel('w-gain',state.wheels.gain); };
     function bindWheel(id, key) {
       const c = document.getElementById(id); let on = false;
-      const upd = e => { const r = c.getBoundingClientRect(), nx = clamp(((e.clientX-r.left)/r.width)*2-1,-1,1,0), ny = clamp(((e.clientY-r.top)/r.height)*2-1,-1,1,0); state.wheels[key] = [Number((nx*0.25).toFixed(3)), Number((-ny*0.22).toFixed(3)), Number((-nx*0.25).toFixed(3))]; drawWheel(id, state.wheels[key]); state.dirty=true; updateHistUI(); renderFrame(); };
+      const upd = e => {
+        const r = c.getBoundingClientRect();
+        let nx = ((e.clientX - r.left) / r.width) * 2 - 1;
+        let ny = ((e.clientY - r.top) / r.height) * 2 - 1;
+        const len = Math.hypot(nx, ny);
+        if (len > 1) { nx /= len; ny /= len; }
+        state.wheels[key] = [Number((nx*0.25).toFixed(3)), Number((-ny*0.25).toFixed(3)), Number((-nx*0.25).toFixed(3))];
+        commitStateGradeToSelectedClip();
+        drawWheel(id, state.wheels[key]); state.dirty=true; updateHistUI(); renderFrame();
+      };
       c.addEventListener('pointerdown', e => { on=true; c.setPointerCapture(e.pointerId); upd(e); });
       c.addEventListener('pointermove', e => { if(on) upd(e); });
       c.addEventListener('pointerup', () => { if(on){ on=false; pushHist(); } });
+      c.addEventListener('dblclick', () => { state.wheels[key] = [0,0,0]; commitStateGradeToSelectedClip(); drawWheel(id, state.wheels[key]); state.dirty=true; pushHist(); renderFrame(); });
     }
 
     function syncUI() {
@@ -3167,8 +3457,8 @@
         if (t.dataset.right === 'wheels') drawWheels();
       }));
 
-      document.getElementById('c-intensity').addEventListener('input', e => { state.intensity=parseInt(e.target.value,10)/100; document.getElementById('v-intensity').textContent=e.target.value+'%'; state.dirty=true; updateHistUI(); renderFrame(); });
-      document.getElementById('c-matte').addEventListener('input', e => { state.color.matte=parseInt(e.target.value,10)/100; document.getElementById('v-matte').textContent=e.target.value+'%'; state.dirty=true; updateHistUI(); renderFrame(); });
+      document.getElementById('c-intensity').addEventListener('input', e => { state.intensity=parseInt(e.target.value,10)/100; commitStateGradeToSelectedClip(); document.getElementById('v-intensity').textContent=e.target.value+'%'; state.dirty=true; updateHistUI(); renderFrame(); });
+      document.getElementById('c-matte').addEventListener('input', e => { state.color.matte=parseInt(e.target.value,10)/100; commitStateGradeToSelectedClip(); document.getElementById('v-matte').textContent=e.target.value+'%'; state.dirty=true; updateHistUI(); renderFrame(); });
       document.getElementById('btn-reset-all').addEventListener('click', () => { pushHist(); state.activePresetId=null; state.intensity=1; state.color={...DEF_COLOR}; state.wheels={lift:[0,0,0],gamma:[0,0,0],gain:[0,0,0]}; state.texture={...DEF_TEX}; state.curves=makeDefaultCurves(); state.hsl=makeDefaultHSL(); uploadCurveTexture(); drawCurveEditor(); renderHSLUI(); state.lut3d=null; document.getElementById('look-active-lbl').textContent='Look: Original'; document.getElementById('lut-lbl').textContent=''; syncUI(); renderLooks(); renderFrame(); updateScopes(true); });
       document.getElementById('btn-rst-wh').addEventListener('click', () => { pushHist(); state.wheels={lift:[0,0,0],gamma:[0,0,0],gain:[0,0,0]}; drawWheels(); renderFrame(); });
 
@@ -3209,12 +3499,12 @@
           };
           if (file.type.startsWith('video/')) {
             const v = document.createElement('video'); v.src=url; v.playsInline=true; pool.appendChild(v);
-            v.onloadedmetadata = () => addAndPlace({id,name:file.name,kind:'video',el:v,width:v.videoWidth||1280,height:v.videoHeight||720,duration:v.duration||8});
+            v.onloadedmetadata = () => { dbPutMedia({id,name:file.name,kind:'video',width:v.videoWidth||1280,height:v.videoHeight||720,duration:v.duration||8,blob:file}); addAndPlace({id,name:file.name,kind:'video',el:v,width:v.videoWidth||1280,height:v.videoHeight||720,duration:v.duration||8}); };
           } else if (file.type.startsWith('image/')) {
             const img = new Image(); img.src=url;
-            img.onload = () => addAndPlace({id,name:file.name,kind:'image',el:img,width:img.naturalWidth||1280,height:img.naturalHeight||720,thumb:url,duration:5});
+            img.onload = () => { dbPutMedia({id,name:file.name,kind:'image',width:img.naturalWidth||1280,height:img.naturalHeight||720,duration:5,blob:file}); addAndPlace({id,name:file.name,kind:'image',el:img,width:img.naturalWidth||1280,height:img.naturalHeight||720,thumb:url,duration:5}); };
           } else {
-            addAndPlace({id,name:file.name,kind:'audio',duration:15});
+            dbPutMedia({id,name:file.name,kind:'audio',duration:15,blob:file}); addAndPlace({id,name:file.name,kind:'audio',duration:15});
           }
         });
         e.target.value = '';
@@ -3313,6 +3603,72 @@
         state.trackH = 36; renderTrackHeaders(); renderTimeline(); renderFrame(); toast('Layout padrão restaurado');
       });
       initMonitorGizmo();
+
+      // Add Dynamic Tracks (+ Vídeo, + Título, + Áudio)
+      const addTrack = (prefix, label) => {
+        let n = 1;
+        while (state.tracks.includes(prefix + n)) n++;
+        const id = prefix + n;
+        if (prefix === 'A') state.tracks.push(id);
+        else state.tracks.unshift(id);
+        state.tracksState[id] = { muted:false, solo:false, locked:false, label: label + ' ' + n };
+        state.dirty = true; updateHistUI(); renderTrackHeaders(); renderTimeline();
+        toast('Trilha ' + id + ' adicionada');
+      };
+      document.getElementById('btn-add-tv').addEventListener('click', () => addTrack('V', 'Vídeo'));
+      document.getElementById('btn-add-tt').addEventListener('click', () => addTrack('T', 'Título'));
+      document.getElementById('btn-add-ta').addEventListener('click', () => addTrack('A', 'Áudio'));
+
+      // Timeline Right-Click Context Menu (Copiar / Colar Edições por Clipe)
+      const ctxMenu = document.getElementById('clip-ctx-menu');
+      let ctxClipId = null;
+      const closeCtx = () => ctxMenu.classList.remove('open');
+      window.addEventListener('click', closeCtx);
+      tlCv.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        const r = tlCv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, t = Math.max(0, x / state.tlZoom);
+        const tr = state.tracks[Math.floor((y - RH) / (state.trackH || 36))];
+        const hit = state.clips.find(c => c.track === tr && t >= c.start && t <= c.start + c.duration);
+        if (!hit) { closeCtx(); return; }
+        ctxClipId = hit.id;
+        state.selectedClipId = hit.id;
+        syncSelectedClipGradeToState(); syncUI(); renderLooks(); renderClipProps(); renderTimeline(); renderFrame();
+        document.getElementById('ctx-paste-fx').disabled = !state.fxClipboard;
+        ctxMenu.style.left = Math.min(window.innerWidth - 220, e.clientX) + 'px';
+        ctxMenu.style.top = Math.min(window.innerHeight - 230, e.clientY) + 'px';
+        ctxMenu.classList.add('open');
+      });
+      document.getElementById('ctx-copy-fx').addEventListener('click', () => {
+        const c = state.clips.find(x => x.id === ctxClipId); if (!c) return;
+        state.fxClipboard = {
+          grade: makeGradeClone(c.grade || state),
+          transIn: c.transIn || 'none', transOut: c.transOut || 'none',
+          transInDur: c.transInDur || 0.6, transOutDur: c.transOutDur || 0.6,
+          anim: c.anim || 'none', animEase: c.animEase || 'inout', animAmt: c.animAmt || 1,
+        };
+        toast('Edições copiadas de ' + c.label);
+      });
+      document.getElementById('ctx-paste-fx').addEventListener('click', () => {
+        const c = state.clips.find(x => x.id === ctxClipId); if (!c || !state.fxClipboard) return;
+        pushHist();
+        c.grade = makeGradeClone(state.fxClipboard.grade);
+        c.transIn = state.fxClipboard.transIn; c.transOut = state.fxClipboard.transOut;
+        c.transInDur = state.fxClipboard.transInDur; c.transOutDur = state.fxClipboard.transOutDur;
+        c.anim = state.fxClipboard.anim; c.animEase = state.fxClipboard.animEase; c.animAmt = state.fxClipboard.animAmt;
+        syncSelectedClipGradeToState(); syncUI(); renderLooks(); renderClipProps(); renderTimeline(); renderFrame();
+        toast('Edições coladas em ' + c.label);
+      });
+      document.getElementById('ctx-dup').addEventListener('click', duplicateSelectedClip);
+      document.getElementById('ctx-split').addEventListener('click', splitClip);
+      document.getElementById('ctx-reset-grade').addEventListener('click', () => {
+        const c = state.clips.find(x => x.id === ctxClipId); if (!c) return;
+        pushHist();
+        c.grade = makeGradeClone({ activePresetId:null, intensity:1, color:DEF_COLOR, wheels:{lift:[0,0,0],gamma:[0,0,0],gain:[0,0,0]}, texture:DEF_TEX, curves:makeDefaultCurves(), hsl:makeDefaultHSL() });
+        syncSelectedClipGradeToState(); syncUI(); renderLooks(); renderFrame();
+        toast('Cor resetada em ' + c.label);
+      });
+      document.getElementById('ctx-del').addEventListener('click', rippleDel);
+
 
 
 
