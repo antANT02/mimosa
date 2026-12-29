@@ -712,7 +712,7 @@
                 <i data-lucide="plus" style="width:13px;height:13px;"></i>
                 Importar Vídeo / Imagem / Áudio
               </button>
-              <input type="file" id="inp-media" accept="video/*,audio/*,image/*" multiple class="hidden" />
+              <input type="file" id="inp-media" accept="video/*,.mts,.m2ts,.m2t,.ts,.mkv,.mov,.mp4,.webm,.avi,audio/*,image/*" multiple class="hidden" />
               <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;">
                 <button class="btn" id="btn-gen-matte" title="Inserir fundo sólido cinematográfico"><i data-lucide="square" style="width:11px;height:11px;"></i>Sólido Preto</button>
                 <button class="btn" id="btn-gen-bars" title="Inserir barras de cor para teste"><i data-lucide="sliders" style="width:11px;height:11px;"></i>Color Bars</button>
@@ -1168,6 +1168,34 @@
     <button class="ctx-item" id="ctx-reset-grade"><span>Resetar Cor deste Clipe</span><span class="menu-kbd"></span></button>
     <div class="ctx-sep"></div>
     <button class="ctx-item" id="ctx-del" style="color:#f87171;"><span>Excluir Clipe</span><span class="menu-kbd">Del</span></button>
+  </div>
+
+    <!-- MODAL: .MTS / AVCHD COMPATIBILIDADE -->
+  <div class="modal-bg" id="mts-modal" role="dialog" aria-modal="true">
+    <div class="modal" style="max-width:520px;">
+      <div class="modal-h">
+        <h2>Arquivo AVCHD / .MTS Detectado</h2>
+        <button class="btn btn-ghost btn-icon" id="btn-mts-close">&times;</button>
+      </div>
+      <div class="modal-b">
+        <p style="font-size:11.5px;color:var(--text-2);line-height:1.5;">
+          O Mimosa leu a estrutura binária do arquivo <strong id="mts-fname">video.MTS</strong> localmente, mas este navegador não decodifica o container <code>MPEG-2 TS / AVCHD</code> diretamente na tag de vídeo.
+        </p>
+        <div id="mts-meta-box" style="background:var(--bg-well);border:1px solid var(--line);border-radius:3px;padding:10px;font-family:var(--font-mono);font-size:10px;display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;"></div>
+        <div class="fld">
+          <label>Remux sem perda de qualidade (FFmpeg local, leva ~1 segundo)</label>
+          <div style="display:flex;gap:6px;">
+            <input type="text" id="mts-cmd" readonly style="font-family:var(--font-mono);font-size:10px;" />
+            <button class="btn btn-accent" id="btn-mts-copy" style="height:32px;">Copiar</button>
+          </div>
+          <span style="font-size:10px;color:var(--text-3);margin-top:4px;display:block;">O comando usa <code>-c:v copy</code>: preserva 100% da imagem original da câmera, apenas troca o envelope para <code>.mp4</code> compatível com WebGL2.</span>
+        </div>
+      </div>
+      <div class="modal-f">
+        <button class="btn" id="btn-mts-import-mp4">Importar .mp4 convertido</button>
+        <button class="btn btn-accent" id="btn-mts-ok">Fechar</button>
+      </div>
+    </div>
   </div>
 
   <div class="toasts" id="toasts"></div>
@@ -3357,6 +3385,124 @@
       box.addEventListener('pointercancel', end);
     }
 
+
+    /* ============================================================
+       SUPORTE A ARQUIVOS .MTS / .M2TS / .TS (AVCHD / MPEG-2 TS)
+       ============================================================ */
+    const VIDEO_EXT_RE = /\.(mp4|m4v|mov|webm|mkv|avi|mts|m2ts|m2t|ts|ogv)$/i;
+    const IMAGE_EXT_RE = /\.(jpe?g|png|webp|gif|bmp|avif)$/i;
+    const MTS_EXT_RE   = /\.(mts|m2ts|m2t|ts)$/i;
+    const isVideoFile = f => (f.type && f.type.startsWith('video/')) || VIDEO_EXT_RE.test(f.name || '');
+    const isImageFile = f => (f.type && f.type.startsWith('image/')) || IMAGE_EXT_RE.test(f.name || '');
+    const isMtsFile   = f => MTS_EXT_RE.test(f.name || '') || f.type === 'video/mp2t' || f.type === 'model/vnd.mts';
+
+    function parsePtsFromPayload(buf, off) {
+      // PES start code 0x00 0x00 0x01
+      if (off + 14 > buf.length) return null;
+      if (buf[off] !== 0 || buf[off+1] !== 0 || buf[off+2] !== 1) return null;
+      const flags = buf[off+7];
+      if (!(flags & 0x80)) return null;
+      const b0 = buf[off+9], b1 = buf[off+10], b2 = buf[off+11], b3 = buf[off+12], b4 = buf[off+13];
+      const pts = ((b0 & 0x0e) * 536870912) + (b1 * 4194304) + ((b2 & 0xfe) * 16384) + (b3 * 128) + ((b4 & 0xfe) >> 1);
+      return pts / 90000;
+    }
+
+    async function parseMtsMeta(file) {
+      const meta = { packetSize: 192, container: 'AVCHD / BDAV', videoCodec: 'H.264 / AVC', audioCodec: 'AC-3 / AAC', duration: 0, sizeMB: (file.size / (1024 * 1024)).toFixed(1) };
+      try {
+        const chunkLen = Math.min(file.size, 512 * 1024);
+        const head = new Uint8Array(await file.slice(0, chunkLen).arrayBuffer());
+        // Detect 192-byte BDAV (.MTS/.M2TS) vs 188-byte MPEG-TS (.TS)
+        let pkt = 192, syncOff = 4;
+        let ok192 = 0, ok188 = 0;
+        for (let i = 0; i < 6; i++) {
+          if (i * 192 + 4 < head.length && head[i * 192 + 4] === 0x47) ok192++;
+          if (i * 188 < head.length && head[i * 188] === 0x47) ok188++;
+        }
+        if (ok188 > ok192) { pkt = 188; syncOff = 0; meta.container = 'MPEG-2 TS'; }
+        meta.packetSize = pkt;
+
+        // Scan first chunk for PMT stream types & first PTS
+        let firstPts = null;
+        const codecs = { video: new Set(), audio: new Set() };
+        for (let pos = syncOff; pos + 188 <= head.length; pos += pkt) {
+          if (head[pos] !== 0x47) continue;
+          const pusi = (head[pos+1] & 0x40) !== 0;
+          const afc = (head[pos+3] >> 4) & 0x03;
+          let pl = pos + 4;
+          if (afc === 2 || afc === 0) continue;
+          if (afc === 3) { pl += 1 + head[pl]; }
+          if (pusi && pl + 14 < head.length) {
+            const pts = parsePtsFromPayload(head, pl);
+            if (pts !== null && (firstPts === null || pts < firstPts)) firstPts = pts;
+          }
+          const pid = ((head[pos+1] & 0x1f) << 8) | head[pos+2];
+          // Quick PMT heuristic on common AVCHD PIDs (0x0100, 0x1000)
+          if (pusi && (pid === 0x0100 || pid === 0x1000) && pl + 16 < head.length) {
+            const tableId = head[pl + 1];
+            if (tableId === 0x02) {
+              const secLen = ((head[pl+2] & 0x0f) << 8) | head[pl+3];
+              const progInfoLen = ((head[pl+11] & 0x0f) << 8) | head[pl+12];
+              let sp = pl + 13 + progInfoLen;
+              const end = Math.min(head.length - 5, pl + 4 + secLen - 4);
+              while (sp + 5 <= end) {
+                const st = head[sp];
+                const esInfoLen = ((head[sp+3] & 0x0f) << 8) | head[sp+4];
+                if (st === 0x1b) codecs.video.add('H.264 / AVC');
+                else if (st === 0x24) codecs.video.add('HEVC / H.265');
+                else if (st === 0x02 || st === 0x01) codecs.video.add('MPEG-2 Video');
+                else if (st === 0x81 || st === 0x06) codecs.audio.add('AC-3 (Dolby)');
+                else if (st === 0x0f || st === 0x11) codecs.audio.add('AAC');
+                else if (st === 0x80) codecs.audio.add('LPCM');
+                sp += 5 + esInfoLen;
+              }
+            }
+          }
+        }
+        if (codecs.video.size) meta.videoCodec = [...codecs.video].join(' / ');
+        if (codecs.audio.size) meta.audioCodec = [...codecs.audio].join(' / ');
+
+        // Scan tail chunk for last PTS to calculate duration
+        if (file.size > chunkLen) {
+          const tailStart = Math.max(0, Math.floor((file.size - chunkLen) / pkt) * pkt);
+          const tail = new Uint8Array(await file.slice(tailStart, file.size).arrayBuffer());
+          let lastPts = null;
+          for (let pos = syncOff; pos + 188 <= tail.length; pos += pkt) {
+            if (tail[pos] !== 0x47) continue;
+            const pusi = (tail[pos+1] & 0x40) !== 0;
+            const afc = (tail[pos+3] >> 4) & 0x03;
+            let pl = pos + 4;
+            if (afc === 2 || afc === 0) continue;
+            if (afc === 3) pl += 1 + tail[pl];
+            if (pusi && pl + 14 < tail.length) {
+              const pts = parsePtsFromPayload(tail, pl);
+              if (pts !== null && (lastPts === null || pts > lastPts)) lastPts = pts;
+            }
+          }
+          if (firstPts !== null && lastPts !== null && lastPts > firstPts) {
+            meta.duration = Number((lastPts - firstPts).toFixed(2));
+          }
+        }
+      } catch (e) {}
+      return meta;
+    }
+
+    function openMtsModal(fileName, meta) {
+      document.getElementById('mts-fname').textContent = fileName;
+      const base = fileName.replace(/\.[^.]+$/, '');
+      const cmd = `ffmpeg -i "${fileName}" -c:v copy -c:a aac -b:a 192k "${base}.mp4"`;
+      document.getElementById('mts-cmd').value = cmd;
+      const box = document.getElementById('mts-meta-box');
+      box.innerHTML =
+        `<span>Container: <strong style="color:var(--text);">${esc(meta.container)}</strong></span>` +
+        `<span>Pacote: <strong style="color:var(--text);">${meta.packetSize} bytes</strong></span>` +
+        `<span>Vídeo: <strong style="color:var(--accent-text);">${esc(meta.videoCodec)}</strong></span>` +
+        `<span>Áudio: <strong style="color:var(--text);">${esc(meta.audioCodec)}</strong></span>` +
+        `<span>Tamanho: <strong style="color:var(--text);">${esc(meta.sizeMB)} MB</strong></span>` +
+        `<span>Duração est.: <strong style="color:var(--ok);">${meta.duration > 0 ? meta.duration.toFixed(1) + 's' : 'N/D'}</strong></span>`;
+      document.getElementById('mts-modal').classList.add('open');
+    }
+
     function wire() {
       const filePop = document.getElementById('file-menu-pop');
       const closeMenu = () => { filePop.classList.remove('open'); document.getElementById('btn-file-menu').setAttribute('aria-expanded', 'false'); };
@@ -3497,10 +3643,34 @@
             renderPool(); renderTimeline(); renderClipProps(); renderFrame(); updateScopes(true);
             toast('Importado: ' + file.name);
           };
-          if (file.type.startsWith('video/')) {
-            const v = document.createElement('video'); v.src=url; v.playsInline=true; pool.appendChild(v);
-            v.onloadedmetadata = () => { dbPutMedia({id,name:file.name,kind:'video',width:v.videoWidth||1280,height:v.videoHeight||720,duration:v.duration||8,blob:file}); addAndPlace({id,name:file.name,kind:'video',el:v,width:v.videoWidth||1280,height:v.videoHeight||720,duration:v.duration||8}); };
-          } else if (file.type.startsWith('image/')) {
+          if (isVideoFile(file)) {
+            const mts = isMtsFile(file);
+            let handled = false;
+            const loadUrl = mts ? URL.createObjectURL(new Blob([file], { type: 'video/mp2t' })) : url;
+            if (mts) SEC.urls.add(loadUrl);
+            const v = document.createElement('video');
+            v.src = loadUrl; v.playsInline = true; v.preload = 'metadata';
+            pool.appendChild(v);
+            const onFail = async () => {
+              if (handled) return; handled = true;
+              v.remove();
+              if (mts) {
+                const meta = await parseMtsMeta(file);
+                openMtsModal(file.name, meta);
+                toast('AVCHD .MTS analisado: veja como abrir sem perda');
+              } else {
+                toast('Codec de vídeo não suportado pelo navegador: ' + file.name);
+              }
+            };
+            const timer = setTimeout(() => { if (!handled && v.readyState < 1) onFail(); }, mts ? 1600 : 8000);
+            v.onloadedmetadata = () => {
+              if (handled) return; handled = true; clearTimeout(timer);
+              const w = v.videoWidth || 1280, h = v.videoHeight || 720, dur = v.duration || 8;
+              dbPutMedia({id,name:file.name,kind:'video',width:w,height:h,duration:dur,blob:file});
+              addAndPlace({id,name:file.name,kind:'video',el:v,width:w,height:h,duration:dur});
+            };
+            v.onerror = () => { clearTimeout(timer); onFail(); };
+          } else if (isImageFile(file)) {
             const img = new Image(); img.src=url;
             img.onload = () => { dbPutMedia({id,name:file.name,kind:'image',width:img.naturalWidth||1280,height:img.naturalHeight||720,duration:5,blob:file}); addAndPlace({id,name:file.name,kind:'image',el:img,width:img.naturalWidth||1280,height:img.naturalHeight||720,thumb:url,duration:5}); };
           } else {
@@ -3596,6 +3766,17 @@
       document.getElementById('btn-help-kbd').addEventListener('click', () => document.getElementById('kbd-modal').classList.add('open'));
       document.getElementById('btn-kbd-close').addEventListener('click', () => document.getElementById('kbd-modal').classList.remove('open'));
       document.getElementById('btn-kbd-ok').addEventListener('click', () => document.getElementById('kbd-modal').classList.remove('open'));
+
+      // .MTS Modal controls
+      document.getElementById('btn-mts-close').addEventListener('click', () => document.getElementById('mts-modal').classList.remove('open'));
+      document.getElementById('btn-mts-ok').addEventListener('click', () => document.getElementById('mts-modal').classList.remove('open'));
+      document.getElementById('btn-mts-import-mp4').addEventListener('click', () => { document.getElementById('mts-modal').classList.remove('open'); triggerMediaImport(); });
+      document.getElementById('btn-mts-copy').addEventListener('click', async () => {
+        const val = document.getElementById('mts-cmd').value;
+        try { await navigator.clipboard.writeText(val); toast('Comando FFmpeg copiado!'); }
+        catch (e) { document.getElementById('mts-cmd').select(); toast('Selecione e copie com Ctrl+C'); }
+      });
+
       document.getElementById('btn-reset-layout').addEventListener('click', () => {
         const ed = document.getElementById('editor-view'), ws = document.getElementById('ed-workspace'), st = document.getElementById('ed-stage');
         ws.dataset.max = ''; ws.classList.remove('tl-collapsed'); st.classList.remove('left-collapsed','right-collapsed');
