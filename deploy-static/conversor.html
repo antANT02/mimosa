@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Mimosa Conversor - AVCHD / .MTS para MP4 sem perda</title>
+  <meta name="description" content="Conversor oficial Mimosa para transformar arquivos .MTS, .M2TS e .TS em MP4 sem perda de qualidade para edição no navegador." />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAxMjAgMTIwIiB3aWR0aD0iMTIwIiBoZWlnaHQ9IjEyMCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMC4xNSIgeTE9IjAuMDUiIHgyPSIwLjg1IiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRkZBNjJCIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRjQ1ODFDIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHBhdGggZD0iTTYwIDIzQzg3IDIzIDEwOCA0MiAxMDggNjdDMTA4IDk0IDg3IDExNCA2MCAxMTRDMzMgMTE0IDEyIDk0IDEyIDY3QzEyIDQyIDMzIDIzIDYwIDIzWiIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik00OSA1Mi41QzQ5IDQ4LjIgNTMuNyA0NS41IDU3LjQgNDcuN0w4MS41IDYyLjJDODUuMSA2NC40IDg1LjEgNjkuNiA4MS41IDcxLjhMNTcuNCA4Ni4zQzUzLjcgODguNSA0OSA4NS44IDQ5IDgxLjVaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTU4IDIxQzUwIDI0IDM2IDIzIDI4IDdDNDQgMyA1NyA4IDU4IDIxWiIgZmlsbD0iIzE5QTg1QiIvPjxwYXRoIGQ9Ik01OSAyN0M1OSAyMCA2MCAxNSA2NCAxMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTlBODVCIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjwvc3ZnPg==" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg: #0D0D0F; --bg-well: #070708; --surface: #141417; --surface-2: #1B1B1F; --surface-3: #242429;
+      --line: #27272C; --line-strong: #3A3A42; --text: #ECECE8; --text-2: #9B9BA3; --text-3: #63636B;
+      --accent: #FF7A1A; --accent-hover: #FF903B; --accent-dim: rgba(255,122,26,0.14); --accent-text: #FF9A4D; --on-accent: #140900;
+      --ok: #22C55E;
+      --font-display: "Plus Jakarta Sans", system-ui, sans-serif;
+      --font-ui: "Inter", system-ui, -apple-system, sans-serif;
+      --font-mono: "JetBrains Mono", ui-monospace, monospace;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { background: var(--bg); color: var(--text); font-family: var(--font-ui); font-size: 13px; line-height: 1.5; min-height: 100vh; }
+    a { color: inherit; text-decoration: none; }
+    code { font-family: var(--font-mono); font-size: 11px; background: var(--bg-well); border: 1px solid var(--line); padding: 1px 5px; border-radius: 3px; color: var(--accent-text); }
+
+    .topbar {
+      height: 52px; padding: 0 24px; display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 1px solid var(--line); background: var(--surface);
+    }
+    .logo-img { height: 22px; width: auto; display: block; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+      height: 36px; padding: 0 16px; background: var(--surface-2); border: 1px solid var(--line);
+      border-radius: 4px; font-size: 12px; font-weight: 600; color: var(--text); cursor: pointer;
+      transition: background 0.14s, border-color 0.14s;
+    }
+    .btn:hover { background: var(--surface-3); border-color: var(--line-strong); }
+    .btn-accent { background: var(--accent); color: var(--on-accent); border-color: var(--accent); font-weight: 700; }
+    .btn-accent:hover { background: var(--accent-hover); border-color: var(--accent-hover); }
+
+    .wrap { max-width: 960px; margin: 0 auto; padding: 48px 24px 64px; }
+    .kicker { font-family: var(--font-mono); font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; color: var(--accent); margin-bottom: 10px; }
+    h1 { font-family: var(--font-display); font-size: clamp(28px, 4vw, 42px); font-weight: 800; letter-spacing: -0.03em; line-height: 1.08; margin-bottom: 14px; }
+    .lead { color: var(--text-2); font-size: 14px; max-width: 650px; margin-bottom: 28px; }
+
+    .dl-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; margin-bottom: 32px; }
+    .card {
+      background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 22px;
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .card.featured { border-color: var(--accent); background: linear-gradient(180deg, rgba(255,122,26,0.06) 0%, var(--surface) 100%); }
+    .card-badge { font-family: var(--font-mono); font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-text); }
+    .card h2 { font-family: var(--font-display); font-size: 18px; font-weight: 700; }
+    .card p { font-size: 12.5px; color: var(--text-2); flex: 1; }
+    .card-meta { font-family: var(--font-mono); font-size: 10px; color: var(--text-3); }
+
+    .steps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 32px; }
+    .step { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 18px; }
+    .step-num { font-family: var(--font-mono); font-size: 11px; font-weight: 700; color: var(--accent); margin-bottom: 6px; }
+    .step h3 { font-family: var(--font-display); font-size: 14px; font-weight: 700; margin-bottom: 6px; }
+    .step p { font-size: 12px; color: var(--text-2); }
+
+    .drop {
+      border: 1px dashed var(--line-strong); border-radius: 6px; background: var(--surface);
+      padding: 26px 20px; text-align: center; cursor: pointer; transition: border-color 0.14s, background 0.14s;
+    }
+    .drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-dim); }
+    .drop h3 { font-family: var(--font-display); font-size: 15px; font-weight: 700; margin-bottom: 4px; }
+    .drop p { font-size: 12px; color: var(--text-2); }
+    .cmd-box { display: flex; gap: 8px; margin-top: 14px; }
+    .cmd-inp {
+      flex: 1; height: 36px; padding: 0 10px; background: var(--bg-well); border: 1px solid var(--line);
+      border-radius: 4px; color: var(--text); font-family: var(--font-mono); font-size: 11px;
+    }
+    .footer {
+      max-width: 960px; margin: 0 auto; padding: 18px 24px 32px; border-top: 1px solid var(--line);
+      display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px;
+      font-family: var(--font-mono); font-size: 10px; color: var(--text-3);
+    }
+    .footer a:hover { color: var(--accent-text); }
+    @media (max-width: 760px) { .dl-grid, .steps { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="./index.html" style="display:flex;align-items:center;gap:12px;">
+      <img class="logo-img" src="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA0NjYgMTIwIiB3aWR0aD0iNDY2IiBoZWlnaHQ9IjEyMCI+PGRlZnM+PGxpbmVhckdyYWRpZW50IGlkPSJnIiB4MT0iMC4xNSIgeTE9IjAuMDUiIHgyPSIwLjg1IiB5Mj0iMSI+PHN0b3Agb2Zmc2V0PSIwIiBzdG9wLWNvbG9yPSIjRkZBNjJCIi8+PHN0b3Agb2Zmc2V0PSIxIiBzdG9wLWNvbG9yPSIjRjQ1ODFDIi8+PC9saW5lYXJHcmFkaWVudD48L2RlZnM+PHBhdGggZD0iTTYwIDIzQzg3IDIzIDEwOCA0MiAxMDggNjdDMTA4IDk0IDg3IDExNCA2MCAxMTRDMzMgMTE0IDEyIDk0IDEyIDY3QzEyIDQyIDMzIDIzIDYwIDIzWiIgZmlsbD0idXJsKCNnKSIvPjxwYXRoIGQ9Ik00OSA1Mi41QzQ5IDQ4LjIgNTMuNyA0NS41IDU3LjQgNDcuN0w4MS41IDYyLjJDODUuMSA2NC40IDg1LjEgNjkuNiA4MS41IDcxLjhMNTcuNCA4Ni4zQzUzLjcgODguNSA0OSA4NS44IDQ5IDgxLjVaIiBmaWxsPSIjRkZGRkZGIi8+PHBhdGggZD0iTTU4IDIxQzUwIDI0IDM2IDIzIDI4IDdDNDQgMyA1NyA4IDU4IDIxWiIgZmlsbD0iIzE5QTg1QiIvPjxwYXRoIGQ9Ik01OSAyN0M1OSAyMCA2MCAxNSA2NCAxMSIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjMTlBODVCIiBzdHJva2Utd2lkdGg9IjUiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIvPjxwYXRoIGQ9Ik0xNDIuNzMgOTMuMFY0Ni4wNDQwMDAwMDAwMDAwMDRIMTU0Ljc3VjU3LjQ4MkwxNTMuNDggNTUuNTlRMTU0LjUxMiA1MC4xNzIwMDAwMDAwMDAwMDQgMTU4LjQ2ODAwMDAwMDAwMDAyIDQ3LjU5MlExNjIuNDI0IDQ1LjAxMiAxNjcuOTI4IDQ1LjAxMlExNzMuNzc2IDQ1LjAxMiAxNzguMjA0OTk5OTk5OTk5OTggNDcuOTc5UTE4Mi42MzQgNTAuOTQ2MDAwMDAwMDAwMDA1IDE4My43NTIgNTUuOTM0MDAwMDAwMDAwMDA1TDE4MC4wNTQgNTYuMjc4MDAwMDAwMDAwMDA2UTE4Mi4zNzYgNTAuNTE2MDAwMDAwMDAwMDA1IDE4Ni42NzYgNDcuNzY0UTE5MC45NzYgNDUuMDEyIDE5Ni43MzggNDUuMDEyUTIwMS44MTIgNDUuMDEyIDIwNS43MjUgNDcuMjQ4MDAwMDAwMDAwMDA1UTIwOS42Mzc5OTk5OTk5OTk5OCA0OS40ODQgMjExLjg3NCA1My40ODMwMDAwMDAwMDAwMDRRMjE0LjExIDU3LjQ4MiAyMTQuMTEgNjIuODE0MDAwMDAwMDAwMDFWOTMuMEgyMDEuMjA5OTk5OTk5OTk5OThWNjUuNTY2UTIwMS4yMDk5OTk5OTk5OTk5OCA2Mi44MTQwMDAwMDAwMDAwMSAyMDAuMjIxIDYwLjgzNjAwMDAwMDAwMDAwNlExOTkuMjMyIDU4Ljg1ODAwMDAwMDAwMDAwNCAxOTcuNDI2IDU3Ljc0UTE5NS42MiA1Ni42MjIgMTkzLjA0IDU2LjYyMlExOTAuNTQ2IDU2LjYyMiAxODguNjk3IDU3Ljc0UTE4Ni44NDggNTguODU4MDAwMDAwMDAwMDA0IDE4NS44NTkgNjAuODM2MDAwMDAwMDAwMDA2UTE4NC44NyA2Mi44MTQwMDAwMDAwMDAwMSAxODQuODcgNjUuNTY2VjkzLjBIMTcxLjk3VjY1LjU2NlExNzEuOTcgNjIuODE0MDAwMDAwMDAwMDEgMTcwLjk4MSA2MC44MzYwMDAwMDAwMDAwMDZRMTY5Ljk5MiA1OC44NTgwMDAwMDAwMDAwMDQgMTY4LjE4NTk5OTk5OTk5OTk4IDU3Ljc0UTE2Ni4zOCA1Ni42MjIgMTYzLjggNTYuNjIyUTE2MS4zMDU5OTk5OTk5OTk5OCA1Ni42MjIgMTU5LjQ1NyA1Ny43NFExNTcuNjA4IDU4Ljg1ODAwMDAwMDAwMDAwNCAxNTYuNjE5IDYwLjgzNjAwMDAwMDAwMDAwNlExNTUuNjMgNjIuODE0MDAwMDAwMDAwMDEgMTU1LjYzIDY1LjU2NlY5My4wWk0yMTkuNjEzOTk5OTk5OTk5OTggOTMuMFY0Ni4wNDQwMDAwMDAwMDAwMDRIMjMyLjUxMzk5OTk5OTk5OTk4VjkzLjBaTTIxOS42MTM5OTk5OTk5OTk5OCA0MS44MzAwMDAwMDAwMDAwMDVWMjguOTMwMDAwMDAwMDAwMDA3SDIzMi41MTM5OTk5OTk5OTk5OFY0MS44MzAwMDAwMDAwMDAwMDVaTTIzOC45NjM5OTk5OTk5OTk5NyA5My4wVjQ2LjA0NDAwMDAwMDAwMDAwNEgyNTEuMDA0VjU3LjQ4MkwyNDkuNzEzOTk5OTk5OTk5OTcgNTUuNTlRMjUwLjc0NTk5OTk5OTk5OTk4IDUwLjE3MjAwMDAwMDAwMDAwNCAyNTQuNzAxOTk5OTk5OTk5OTcgNDcuNTkyUTI1OC42NTc5OTk5OTk5OTk5NiA0NS4wMTIgMjY0LjE2MiA0NS4wMTJRMjcwLjAxIDQ1LjAxMiAyNzQuNDM4OTk5OTk5OTk5OTYgNDcuOTc5UTI3OC44NjggNTAuOTQ2MDAwMDAwMDAwMDA1IDI3OS45ODYgNTUuOTM0MDAwMDAwMDAwMDA1TDI3Ni4yODc5OTk5OTk5OTk5NSA1Ni4yNzgwMDAwMDAwMDAwMDZRMjc4LjYwOTk5OTk5OTk5OTk2IDUwLjUxNjAwMDAwMDAwMDAwNSAyODIuOTA5OTk5OTk5OTk5OTcgNDcuNzY0UTI4Ny4yMSA0NS4wMTIgMjkyLjk3MiA0NS4wMTJRMjk4LjA0NiA0NS4wMTIgMzAxLjk1ODk5OTk5OTk5OTk1IDQ3LjI0ODAwMDAwMDAwMDAwNVEzMDUuODcxOTk5OTk5OTk5OTYgNDkuNDg0IDMwOC4xMDc5OTk5OTk5OTk5NSA1My40ODMwMDAwMDAwMDAwMDRRMzEwLjM0NCA1Ny40ODIgMzEwLjM0NCA2Mi44MTQwMDAwMDAwMDAwMVY5My4wSDI5Ny40NDM5OTk5OTk5OTk5NlY2NS41NjZRMjk3LjQ0Mzk5OTk5OTk5OTk2IDYyLjgxNDAwMDAwMDAwMDAxIDI5Ni40NTQ5OTk5OTk5OTk5IDYwLjgzNjAwMDAwMDAwMDAwNlEyOTUuNDY1OTk5OTk5OTk5OTUgNTguODU4MDAwMDAwMDAwMDA0IDI5My42NTk5OTk5OTk5OTk5NyA1Ny43NFEyOTEuODU0IDU2LjYyMiAyODkuMjc0IDU2LjYyMlEyODYuNzggNTYuNjIyIDI4NC45MzEgNTcuNzRRMjgzLjA4MiA1OC44NTgwMDAwMDAwMDAwMDQgMjgyLjA5Mjk5OTk5OTk5OTk2IDYwLjgzNjAwMDAwMDAwMDAwNlEyODEuMTA0IDYyLjgxNDAwMDAwMDAwMDAxIDI4MS4xMDQgNjUuNTY2VjkzLjBIMjY4LjIwMzk5OTk5OTk5OTk1VjY1LjU2NlEyNjguMjAzOTk5OTk5OTk5OTUgNjIuODE0MDAwMDAwMDAwMDEgMjY3LjIxNSA2MC44MzYwMDAwMDAwMDAwMDZRMjY2LjIyNiA1OC44NTgwMDAwMDAwMDAwMDQgMjY0LjQxOTk5OTk5OTk5OTk2IDU3Ljc0UTI2Mi42MTQgNTYuNjIyIDI2MC4wMzQgNTYuNjIyUTI1Ny41Mzk5OTk5OTk5OTk5NiA1Ni42MjIgMjU1LjY5MDk5OTk5OTk5OTk3IDU3Ljc0UTI1My44NDE5OTk5OTk5OTk5OCA1OC44NTgwMDAwMDAwMDAwMDQgMjUyLjg1Mjk5OTk5OTk5OTk4IDYwLjgzNjAwMDAwMDAwMDAwNlEyNTEuODYzOTk5OTk5OTk5OTggNjIuODE0MDAwMDAwMDAwMDEgMjUxLjg2Mzk5OTk5OTk5OTk4IDY1LjU2NlY5My4wWk0zMzkuMTUzOTk5OTk5OTk5OTQgOTQuMDMyUTMzMi4xODc5OTk5OTk5OTk5MyA5NC4wMzIgMzI2LjQ2ODk5OTk5OTk5OTk0IDkwLjg1UTMyMC43NDk5OTk5OTk5OTk5NCA4Ny42NjggMzE3LjM1Mjk5OTk5OTk5OTk1IDgyLjEyMTAwMDAwMDAwMDAxUTMxMy45NTU5OTk5OTk5OTk5NiA3Ni41NzQgMzEzLjk1NTk5OTk5OTk5OTk2IDY5LjUyMlEzMTMuOTU1OTk5OTk5OTk5OTYgNjIuMzg0IDMxNy4zNTI5OTk5OTk5OTk5NSA1Ni44OFEzMjAuNzQ5OTk5OTk5OTk5OTQgNTEuMzc2MDAwMDAwMDAwMDA1IDMyNi40Njg5OTk5OTk5OTk5NCA0OC4xOTRRMzMyLjE4Nzk5OTk5OTk5OTkzIDQ1LjAxMiAzMzkuMTUzOTk5OTk5OTk5OTQgNDUuMDEyUTM0Ni4xMTk5OTk5OTk5OTk5NSA0NS4wMTIgMzUxLjc5NTk5OTk5OTk5OTk0IDQ4LjE5NFEzNTcuNDcxOTk5OTk5OTk5OSA1MS4zNzYwMDAwMDAwMDAwMDUgMzYwLjg2ODk5OTk5OTk5OTkgNTYuODhRMzY0LjI2NTk5OTk5OTk5OTk2IDYyLjM4NCAzNjQuMjY1OTk5OTk5OTk5OTYgNjkuNTIyUTM2NC4yNjU5OTk5OTk5OTk5NiA3Ni41NzQgMzYwLjg2ODk5OTk5OTk5OTkgODIuMTIxMDAwMDAwMDAwMDFRMzU3LjQ3MTk5OTk5OTk5OTkgODcuNjY4IDM1MS43OTU5OTk5OTk5OTk5NCA5MC44NVEzNDYuMTE5OTk5OTk5OTk5OTUgOTQuMDMyIDMzOS4xNTM5OTk5OTk5OTk5NCA5NC4wMzJaTTMzOS4xNTM5OTk5OTk5OTk5NCA4Mi40MjJRMzQyLjY3OTk5OTk5OTk5OTk1IDgyLjQyMiAzNDUuMzAyOTk5OTk5OTk5OTQgODAuNzg4UTM0Ny45MjU5OTk5OTk5OTk5MyA3OS4xNTQgMzQ5LjQzMDk5OTk5OTk5OTkgNzYuMjI5OTk5OTk5OTk5OTlRMzUwLjkzNTk5OTk5OTk5OTkgNzMuMzA2IDM1MC45MzU5OTk5OTk5OTk5IDY5LjUyMlEzNTAuOTM1OTk5OTk5OTk5OSA2NS43MzggMzQ5LjQzMDk5OTk5OTk5OTkgNjIuODU3UTM0Ny45MjU5OTk5OTk5OTk5MyA1OS45NzYgMzQ1LjMwMjk5OTk5OTk5OTk0IDU4LjI5OVEzNDIuNjc5OTk5OTk5OTk5OTUgNTYuNjIyIDMzOS4xNTM5OTk5OTk5OTk5NCA1Ni42MjJRMzM1LjYyNzk5OTk5OTk5OTkzIDU2LjYyMiAzMzIuOTYxOTk5OTk5OTk5OTMgNTguMjk5UTMzMC4yOTU5OTk5OTk5OTk5NCA1OS45NzYgMzI4Ljc5MDk5OTk5OTk5OTk0IDYyLjg1N1EzMjcuMjg1OTk5OTk5OTk5OTQgNjUuNzM4IDMyNy4yODU5OTk5OTk5OTk5NCA2OS41MjJRMzI3LjI4NTk5OTk5OTk5OTk0IDczLjMwNiAzMjguNzkwOTk5OTk5OTk5OTQgNzYuMjI5OTk5OTk5OTk5OTlRMzMwLjI5NTk5OTk5OTk5OTk0IDc5LjE1NCAzMzIuOTYxOTk5OTk5OTk5OTMgODAuNzg4UTMzNS42Mjc5OTk5OTk5OTk5MyA4Mi40MjIgMzM5LjE1Mzk5OTk5OTk5OTk0IDgyLjQyMlpNMzg3LjIyNzk5OTk5OTk5OTk1IDk0LjAzMlEzNzkuNDg3OTk5OTk5OTk5OTQgOTQuMDMyIDM3My43Njg5OTk5OTk5OTk5NSA5MC4zNzdRMzY4LjA0OTk5OTk5OTk5OTk1IDg2LjcyMiAzNjUuOTg1OTk5OTk5OTk5OTMgODAuNTNMMzc1LjQ0NTk5OTk5OTk5OTkgNzYuMDU3OTk5OTk5OTk5OTlRMzc3LjI1MTk5OTk5OTk5OTk1IDc5Ljg0MiAzODAuMzQ3OTk5OTk5OTk5OTYgODEuOTkxOTk5OTk5OTk5OTlRMzgzLjQ0Mzk5OTk5OTk5OTk2IDg0LjE0MiAzODcuMjI3OTk5OTk5OTk5OTUgODQuMTQyUTM4OS45Nzk5OTk5OTk5OTk5NiA4NC4xNDIgMzkxLjQ0MTk5OTk5OTk5OTk1IDgzLjAyNFEzOTIuOTAzOTk5OTk5OTk5OTQgODEuOTA2IDM5Mi45MDM5OTk5OTk5OTk5NCA3OS45MjhRMzkyLjkwMzk5OTk5OTk5OTk0IDc4Ljg5NiAzOTIuMzg3OTk5OTk5OTk5OSA3OC4xNjQ5OTk5OTk5OTk5OVEzOTEuODcxOTk5OTk5OTk5OTYgNzcuNDM0IDM5MC44Mzk5OTk5OTk5OTk5IDc2LjgzMlEzODkuODA3OTk5OTk5OTk5OTQgNzYuMjMgMzg4LjI1OTk5OTk5OTk5OTkzIDc1LjhMMzgwLjI2MTk5OTk5OTk5OTk0IDczLjU2NFEzNzQuNDk5OTk5OTk5OTk5OTQgNzEuOTMgMzcxLjQwMzk5OTk5OTk5OTk0IDY4LjI3NVEzNjguMzA3OTk5OTk5OTk5OTQgNjQuNjIgMzY4LjMwNzk5OTk5OTk5OTk0IDU5LjYzMjAwMDAwMDAwMDAwNVEzNjguMzA3OTk5OTk5OTk5OTQgNTUuMjQ2IDM3MC41NDM5OTk5OTk5OTk5IDUxLjk3OFEzNzIuNzc5OTk5OTk5OTk5OSA0OC43MSAzNzYuODIxOTk5OTk5OTk5OSA0Ni44NjEwMDAwMDAwMDAwMDRRMzgwLjg2Mzk5OTk5OTk5OTkgNDUuMDEyIDM4Ni4xMDk5OTk5OTk5OTk5NiA0NS4wMTJRMzkyLjk4OTk5OTk5OTk5OTk1IDQ1LjAxMiAzOTguMTkzIDQ4LjIzN1E0MDMuMzk1OTk5OTk5OTk5OTYgNTEuNDYyIDQwNS41NDU5OTk5OTk5OTk5NCA1Ny4zMUwzOTUuOTk5OTk5OTk5OTk5OTQgNjEuNzgyMDAwMDAwMDAwMDA0UTM5NC45Njc5OTk5OTk5OTk5NiA1OC44NTgwMDAwMDAwMDAwMDQgMzkyLjI1ODk5OTk5OTk5OTk2IDU3LjA5NVEzODkuNTQ5OTk5OTk5OTk5OTUgNTUuMzMyIDM4Ni4xMDk5OTk5OTk5OTk5NiA1NS4zMzJRMzgzLjYxNTk5OTk5OTk5OTkzIDU1LjMzMiAzODIuMTk2OTk5OTk5OTk5OSA1Ni4zNjQwMDAwMDAwMDAwMDRRMzgwLjc3Nzk5OTk5OTk5OTkgNTcuMzk2IDM4MC43Nzc5OTk5OTk5OTk5IDU5LjIwMjAwMDAwMDAwMDAwNVEzODAuNzc3OTk5OTk5OTk5OSA2MC4xNDggMzgxLjI5Mzk5OTk5OTk5OTkgNjAuOTIyUTM4MS44MDk5OTk5OTk5OTk5NSA2MS42OTYgMzgyLjk3MDk5OTk5OTk5OTk1IDYyLjI5OFEzODQuMTMxOTk5OTk5OTk5OTUgNjIuOTAwMDAwMDAwMDAwMDA2IDM4NS44NTE5OTk5OTk5OTk5IDYzLjQxNjAwMDAwMDAwMDAwNEwzOTMuMzMzOTk5OTk5OTk5OTUgNjUuNjUyUTM5OS4xODE5OTk5OTk5OTk5IDY3LjM3MiA0MDIuMjc3OTk5OTk5OTk5OSA3MC44NTQ5OTk5OTk5OTk5OVE0MDUuMzczOTk5OTk5OTk5OSA3NC4zMzggNDA1LjM3Mzk5OTk5OTk5OTkgNzkuNDEyUTQwNS4zNzM5OTk5OTk5OTk5IDgzLjc5OCA0MDMuMDk0OTk5OTk5OTk5OSA4Ny4wNjZRNDAwLjgxNTk5OTk5OTk5OTkgOTAuMzM0IDM5Ni43NzM5OTk5OTk5OTk5IDkyLjE4Mjk5OTk5OTk5OTk5UTM5Mi43MzE5OTk5OTk5OTk5IDk0LjAzMiAzODcuMjI3OTk5OTk5OTk5OTUgOTQuMDMyWk00MjQuNjM3OTk5OTk5OTk5OSA5NC4wMzJRNDE5LjU2Mzk5OTk5OTk5OTkgOTQuMDMyIDQxNS44NjU5OTk5OTk5OTk5IDkyLjM5OFE0MTIuMTY3OTk5OTk5OTk5OSA5MC43NjQgNDEwLjE4OTk5OTk5OTk5OTk0IDg3LjcxMVE0MDguMjExOTk5OTk5OTk5OTMgODQuNjU4IDQwOC4yMTE5OTk5OTk5OTk5MyA4MC40NDRRNDA4LjIxMTk5OTk5OTk5OTkzIDc2LjQ4OCA0MTAuMDE3OTk5OTk5OTk5OSA3My40MzVRNDExLjgyMzk5OTk5OTk5OTkgNzAuMzgyIDQxNS41NjQ5OTk5OTk5OTk5NCA2OC4zMTgwMDAwMDAwMDAwMVE0MTkuMzA1OTk5OTk5OTk5OSA2Ni4yNTQgNDI0Ljg5NTk5OTk5OTk5OTkgNjUuMzk0TDQzOS4yNTc5OTk5OTk5OTk5IDYzLjA3MlY3Mi41MzJMNDI3LjIxNzk5OTk5OTk5OTkgNzQuNjgyUTQyNC40NjU5OTk5OTk5OTk5IDc1LjE5ODAwMDAwMDAwMDAxIDQyMy4wMDM5OTk5OTk5OTk5IDc2LjQ0NTAwMDAwMDAwMDAxUTQyMS41NDE5OTk5OTk5OTk5IDc3LjY5MjAwMDAwMDAwMDAxIDQyMS41NDE5OTk5OTk5OTk5IDgwLjAxNFE0MjEuNTQxOTk5OTk5OTk5OSA4Mi4xNjQgNDIzLjE3NTk5OTk5OTk5OTkzIDgzLjM2OFE0MjQuODA5OTk5OTk5OTk5OSA4NC41NzIgNDI3LjIxNzk5OTk5OTk5OTkgODQuNTcyUTQzMC4zOTk5OTk5OTk5OTk5IDg0LjU3MiA0MzIuODA3OTk5OTk5OTk5OSA4My4xOTZRNDM1LjIxNTk5OTk5OTk5OTkgODEuODIgNDM2LjU0ODk5OTk5OTk5OTg2IDc5LjQ1NVE0MzcuODgxOTk5OTk5OTk5OSA3Ny4wOSA0MzcuODgxOTk5OTk5OTk5OSA3NC4yNTIwMDAwMDAwMDAwMVY2Mi4wNDAwMDAwMDAwMDAwMDZRNDM3Ljg4MTk5OTk5OTk5OTkgNTkuMzc0IDQzNS43NzQ5OTk5OTk5OTk4NiA1Ny41NjhRNDMzLjY2Nzk5OTk5OTk5OTkgNTUuNzYyIDQzMC4wNTU5OTk5OTk5OTk5IDU1Ljc2MlE0MjYuNjE1OTk5OTk5OTk5OTMgNTUuNzYyIDQyMy45OTI5OTk5OTk5OTk5NCA1Ny42NTM5OTk5OTk5OTk5OTZRNDIxLjM2OTk5OTk5OTk5OTkgNTkuNTQ2IDQyMC4xNjU5OTk5OTk5OTk5IDYyLjY0Mkw0MDkuODQ1OTk5OTk5OTk5OSA1Ny43NFE0MTEuMjIxOTk5OTk5OTk5OSA1My43ODQwMDAwMDAwMDAwMDYgNDE0LjIzMTk5OTk5OTk5OTkgNTAuOTQ2MDAwMDAwMDAwMDA1UTQxNy4yNDE5OTk5OTk5OTk5IDQ4LjEwODAwMDAwMDAwMDAwNCA0MjEuNDU1OTk5OTk5OTk5OSA0Ni41NlE0MjUuNjY5OTk5OTk5OTk5OSA0NS4wMTIgNDMwLjY1Nzk5OTk5OTk5OTkgNDUuMDEyUTQzNi41OTE5OTk5OTk5OTk5IDQ1LjAxMiA0NDEuMTQ5OTk5OTk5OTk5OSA0Ny4xNjIwMDAwMDAwMDAwMDZRNDQ1LjcwNzk5OTk5OTk5OTkgNDkuMzEyMDAwMDAwMDAwMDA1IDQ0OC4yNDQ5OTk5OTk5OTk5IDUzLjEzOVE0NTAuNzgxOTk5OTk5OTk5OSA1Ni45NjYgNDUwLjc4MTk5OTk5OTk5OTkgNjIuMDQwMDAwMDAwMDAwMDA2VjkzLjBINDM4Ljc0MTk5OTk5OTk5OTlWODUuNDMyTDQ0MS42NjU5OTk5OTk5OTk5IDg0LjkxNlE0MzkuNjAxOTk5OTk5OTk5OSA4OC4wMTIgNDM3LjEwNzk5OTk5OTk5OTk1IDkwLjAzM1E0MzQuNjEzOTk5OTk5OTk5OSA5Mi4wNTQgNDMxLjUxNzk5OTk5OTk5OTkgOTMuMDQzUTQyOC40MjE5OTk5OTk5OTk5IDk0LjAzMiA0MjQuNjM3OTk5OTk5OTk5OSA5NC4wMzJaIiBmaWxsPSIjRjVGNUY3Ii8+PC9zdmc+" alt="Mimosa" />
+      <span style="font-family:var(--font-mono);font-size:10px;color:var(--text-3);text-transform:uppercase;letter-spacing:0.08em;">Conversor Oficial</span>
+    </a>
+    <a href="./index.html" class="btn">Voltar ao Editor</a>
+  </header>
+
+  <main class="wrap">
+    <div class="kicker">Gratuito &middot; Local-First &middot; Zero Perda de Qualidade</div>
+    <h1>Mimosa Conversor AVCHD / .MTS</h1>
+    <p class="lead">
+      Câmeras gravam em <code>.MTS</code> / <code>.M2TS</code> com áudio Dolby <code>AC-3</code>, formato que navegadores não abrem direto na timeline HTML5.
+      O Conversor Mimosa troca apenas o envelope para <code>.mp4</code> usando <code>-c:v copy</code>, mantendo <strong>100% da imagem original</strong> em poucos segundos e sem subir nenhum arquivo para a nuvem.
+    </p>
+
+    <section class="dl-grid">
+      <div class="card featured">
+        <span class="card-badge">Recomendado &middot; Windows 10 / 11</span>
+        <h2>Mimosa Conversor (.bat)</h2>
+        <p>Arraste um ou vários arquivos <code>.MTS</code> em cima do ícone e os <code>.mp4</code> prontos aparecem na mesma pasta automaticamente. Se o FFmpeg não estiver instalado, o próprio script instala via <code>winget</code> na primeira execução.</p>
+        <div class="card-meta">Grátis &middot; Arrasta-e-Solta &middot; Suporta lote (múltiplos vídeos)</div>
+        <button class="btn btn-accent" id="btn-dl-win" style="margin-top:6px;">Baixar para Windows (.bat)</button>
+      </div>
+
+      <div class="card">
+        <span class="card-badge">macOS / Linux</span>
+        <h2>Script Shell (.sh)</h2>
+        <p>Script leve de terminal para macOS e Linux que converte em lote arquivos <code>.MTS</code>, <code>.M2TS</code> e <code>.TS</code> para <code>.mp4</code> sem reencodar o vídeo.</p>
+        <div class="card-meta">Requer FFmpeg instalado (brew ou apt)</div>
+        <button class="btn" id="btn-dl-mac" style="margin-top:6px;">Baixar para Mac / Linux (.sh)</button>
+      </div>
+    </section>
+
+    <section class="steps">
+      <div class="step">
+        <div class="step-num">PASSO 01</div>
+        <h3>Salve na Área de Trabalho</h3>
+        <p>Clique em baixar acima e deixe o arquivo <code>Mimosa-Conversor-MTS.bat</code> na sua Área de Trabalho ou em uma pasta fácil.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">PASSO 02</div>
+        <h3>Arraste seus vídeos .MTS</h3>
+        <p>Selecione um ou mais arquivos <code>.MTS</code> da câmera e solte direto em cima do ícone do conversor.</p>
+      </div>
+      <div class="step">
+        <div class="step-num">PASSO 03</div>
+        <h3>Edite no Mimosa</h3>
+        <p>Em poucos segundos, o <code>.mp4</code> aparece ao lado do original com 100% da nitidez preservada. Basta importar no editor.</p>
+      </div>
+    </section>
+
+    <section class="card" style="margin-bottom:20px;">
+      <span class="card-badge">Gerador Rápido de Comando</span>
+      <h2>Prefere converter um arquivo específico?</h2>
+      <div class="drop" id="drop-zone">
+        <h3>Arraste seu .MTS aqui ou clique para selecionar</h3>
+        <p id="drop-status">Nenhum arquivo sai do seu computador. Geramos o comando exato na hora.</p>
+        <input type="file" id="inp-mts" accept=".mts,.m2ts,.m2t,.ts,video/*" style="display:none;" />
+      </div>
+      <div class="cmd-box">
+        <input type="text" class="cmd-inp" id="cmd-out" readonly value='ffmpeg -y -i "video.MTS" -c:v copy -c:a aac -b:a 192k "video.mp4"' />
+        <button class="btn btn-accent" id="btn-copy-cmd">Copiar Comando</button>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <span>MIMOSA CONVERSOR &middot; 100% LOCAL-FIRST</span>
+    <a href="mailto:mimosa.productions.contato@gmail.com">mimosa.productions.contato@gmail.com</a>
+  </footer>
+
+  <script>
+    (function () {
+      const WIN_BAT = [
+        '@echo off',
+        'chcp 65001 >nul',
+        'title Mimosa Conversor - MTS para MP4 (Sem Perda)',
+        'color 0E',
+        'echo ======================================================',
+        'echo   MIMOSA CONVERSOR OFICIAL - AVCHD / .MTS PARA .MP4',
+        'echo ======================================================',
+        'echo.',
+        'where ffmpeg >nul 2>&1',
+        'if errorlevel 1 (',
+        '  echo [1/2] FFmpeg nao encontrado. Instalando automaticamente via winget...',
+        '  winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements',
+        '  echo.',
+        '  echo Instalacao concluida! Feche esta janela e arraste o video .MTS novamente.',
+        '  pause',
+        '  exit /b',
+        ')',
+        'if "%~1"=="" (',
+        '  echo Como usar:',
+        '  echo Arraste um ou mais arquivos .MTS, .M2TS ou .TS sobre este icone.',
+        '  echo Os arquivos .mp4 serao salvos na mesma pasta dos originais.',
+        '  echo.',
+        '  pause',
+        '  exit /b',
+        ')',
+        ':loop',
+        'if "%~1"=="" goto done',
+        'echo Convertendo sem perda de qualidade: "%~nx1"',
+        'ffmpeg -y -loglevel error -stats -i "%~1" -c:v copy -c:a aac -b:a 192k "%~dpn1.mp4"',
+        'echo Concluido: "%~dpn1.mp4"',
+        'echo.',
+        'shift',
+        'goto loop',
+        ':done',
+        'echo Pronto! Agora importe os arquivos .mp4 no Mimosa.',
+        'pause'
+      ].join('\r\n');
+
+      const MAC_SH = [
+        '#!/usr/bin/env bash',
+        'set -e',
+        'if ! command -v ffmpeg >/dev/null 2>&1; then',
+        '  echo "FFmpeg nao encontrado. Instale com: brew install ffmpeg (macOS) ou sudo apt install ffmpeg (Linux)"',
+        '  exit 1',
+        'fi',
+        'if [ "$#" -eq 0 ]; then',
+        '  echo "Uso: ./mimosa-converter.sh arquivo1.MTS [arquivo2.MTS ...]"',
+        '  exit 1',
+        'fi',
+        'for f in "$@"; do',
+        '  out="${f%.*}.mp4"',
+        '  echo "Convertendo: $f -> $out"',
+        '  ffmpeg -y -i "$f" -c:v copy -c:a aac -b:a 192k "$out"',
+        'done',
+        'echo "Pronto! Importe os arquivos .mp4 no Mimosa."'
+      ].join('\n');
+
+      function dl(text, filename, mime) {
+        const blob = new Blob([text], { type: mime });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = filename; a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+
+      document.getElementById('btn-dl-win').addEventListener('click', () => dl(WIN_BAT, 'Mimosa-Conversor-MTS.bat', 'application/octet-stream'));
+      document.getElementById('btn-dl-mac').addEventListener('click', () => dl(MAC_SH, 'mimosa-converter.sh', 'text/x-shellscript'));
+
+      const dz = document.getElementById('drop-zone');
+      const inp = document.getElementById('inp-mts');
+      const out = document.getElementById('cmd-out');
+      const st = document.getElementById('drop-status');
+
+      function setFile(file) {
+        if (!file) return;
+        const base = file.name.replace(/\.[^.]+$/, '');
+        out.value = `ffmpeg -y -i "${file.name}" -c:v copy -c:a aac -b:a 192k "${base}.mp4"`;
+        st.textContent = `Pronto: ${file.name} (${(file.size / (1024*1024)).toFixed(1)} MB)`;
+      }
+
+      dz.addEventListener('click', () => inp.click());
+      inp.addEventListener('change', e => setFile(e.target.files[0]));
+      dz.addEventListener('dragover', e => { e.preventDefault(); dz.classList.add('over'); });
+      dz.addEventListener('dragleave', () => dz.classList.remove('over'));
+      dz.addEventListener('drop', e => { e.preventDefault(); dz.classList.remove('over'); setFile(e.dataTransfer.files[0]); });
+
+      document.getElementById('btn-copy-cmd').addEventListener('click', async e => {
+        try { await navigator.clipboard.writeText(out.value); e.currentTarget.textContent = 'Copiado!'; setTimeout(() => { e.currentTarget.textContent = 'Copiar Comando'; }, 1600); }
+        catch (err) { out.select(); }
+      });
+    })();
+  </script>
+</body>
+</html>
