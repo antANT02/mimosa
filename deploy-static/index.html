@@ -539,9 +539,9 @@
 
     /* Timeline upgraded height & DAW track headers */
     .ed-timeline { height: var(--tlh); min-height: 110px; max-height: 82vh; background: var(--surface); border-top: 0; display: flex; flex-direction: column; flex-shrink: 0; }
-    .tl-headers { width: 132px; min-width: 132px; background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; overflow: hidden; }
+    .tl-headers { width: 132px; min-width: 132px; background: var(--surface); border-right: 1px solid var(--line); display: flex; flex-direction: column; overflow-y: auto; overflow-x: hidden; scrollbar-width: none; }
     .tl-h-spacer { height: 24px; min-height: 24px; border-bottom: 1px solid var(--line); font-family: var(--font-mono); font-size: 9px; color: var(--text-3); display: flex; align-items: center; justify-content: space-between; padding: 0 7px; }
-    .tl-h { height: var(--track-h); min-height: var(--track-h); border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 5px 0 7px; font-size: 10px; font-weight: 500; color: var(--text-2); gap: 4px; }
+    .tl-h { height: var(--track-h); min-height: 26px; flex-shrink: 0; border-bottom: 1px solid var(--line); display: flex; align-items: center; justify-content: space-between; padding: 0 5px 0 7px; font-size: 10px; font-weight: 500; color: var(--text-2); gap: 4px; }
     .tl-h-info { display: flex; align-items: center; gap: 4px; min-width: 0; }
     .tl-h code { font-family: var(--font-mono); font-size: 9px; font-weight: 700; color: var(--text-3); background: var(--bg-well); padding: 1px 4px; border-radius: 2px; border: 1px solid var(--line); }
     .tl-h-btns { display: inline-flex; gap: 2px; }
@@ -2538,6 +2538,17 @@
       ae.comp.ratio.setTargetAtTime(compOn ? 6 : 1, t, 0.02);
       ae.comp.attack.setTargetAtTime(0.008, t, 0.02);
       ae.comp.release.setTargetAtTime(0.18, t, 0.02);
+    }
+
+    function addTrack(prefix, label) {
+      let n = 1;
+      while (state.tracks.includes(prefix + n)) n++;
+      const id = prefix + n;
+      if (prefix === 'A') state.tracks.push(id);
+      else state.tracks.unshift(id);
+      state.tracksState[id] = { muted: false, solo: false, locked: false, label: label + ' ' + n };
+      state.dirty = true; updateHistUI(); renderTrackHeaders(); renderTimeline();
+      toast('Trilha ' + id + ' adicionada');
     }
 
     function renderTrackHeaders() {
@@ -4805,17 +4816,7 @@
       });
       initMonitorGizmo();
 
-      // Add Dynamic Tracks (+ Vídeo, + Título, + Áudio)
-      const addTrack = (prefix, label) => {
-        let n = 1;
-        while (state.tracks.includes(prefix + n)) n++;
-        const id = prefix + n;
-        if (prefix === 'A') state.tracks.push(id);
-        else state.tracks.unshift(id);
-        state.tracksState[id] = { muted:false, solo:false, locked:false, label: label + ' ' + n };
-        state.dirty = true; updateHistUI(); renderTrackHeaders(); renderTimeline();
-        toast('Trilha ' + id + ' adicionada');
-      };
+      // addTrack is defined globally near renderTrackHeaders()
       document.getElementById('btn-add-tv').addEventListener('click', () => addTrack('V', 'Vídeo'));
       document.getElementById('btn-add-tt').addEventListener('click', () => addTrack('T', 'Título'));
       document.getElementById('btn-add-ta').addEventListener('click', () => addTrack('A', 'Áudio'));
@@ -4875,6 +4876,20 @@
       const closeTrackCtx = () => trackCtx.classList.remove('open');
       window.addEventListener('click', closeTrackCtx);
       const tlHeaders = document.getElementById('tl-headers');
+      const tlScrSync = document.getElementById('tl-scroll');
+      if (tlHeaders && tlScrSync) {
+        let syncing = false;
+        tlScrSync.addEventListener('scroll', () => {
+          if (syncing) return; syncing = true;
+          tlHeaders.scrollTop = tlScrSync.scrollTop;
+          syncing = false;
+        });
+        tlHeaders.addEventListener('scroll', () => {
+          if (syncing) return; syncing = true;
+          tlScrSync.scrollTop = tlHeaders.scrollTop;
+          syncing = false;
+        });
+      }
       tlHeaders.addEventListener('contextmenu', e => {
         e.preventDefault(); e.stopPropagation();
         const row = e.target.closest('[data-tk-row]');
