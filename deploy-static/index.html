@@ -757,6 +757,14 @@
                   <input type="range" id="c-tr-dur" min="0.2" max="3.0" step="0.1" value="0.6" />
                 </div>
               </div>
+              <div class="chip-row" id="tr-cat-row" style="flex-wrap:wrap;gap:4px;">
+                <button class="chip-btn active" data-tr-cat="all">Todas</button>
+                <button class="chip-btn" data-tr-cat="classica">Clássicas</button>
+                <button class="chip-btn" data-tr-cat="cinema">Cinema</button>
+                <button class="chip-btn" data-tr-cat="optica">Óptica</button>
+                <button class="chip-btn" data-tr-cat="camera">Câmera</button>
+                <button class="chip-btn" data-tr-cat="geo">Wipes</button>
+              </div>
               <div class="fx-grid" id="trans-grid"></div>
             </div>
 
@@ -949,10 +957,16 @@
                 <div class="sl-head"><span>Intensidade Mestre</span><span class="sl-val" id="v-intensity">100%</span></div>
                 <input type="range" id="c-intensity" min="0" max="100" value="100" />
               </div>
-              <div style="display:flex;gap:5px;margin-top:6px;">
-                <button class="btn" id="btn-imp-lut" style="flex:1;height:24px;font-size:10px;">Importar .cube</button>
-                <button class="btn" id="btn-exp-look" style="flex:1;height:24px;font-size:10px;">Salvar .look</button>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:6px;">
+                <button class="btn" id="btn-imp-lut" style="height:24px;font-size:10px;">Importar .cube</button>
+                <button class="btn btn-accent" id="btn-exp-cube" style="height:24px;font-size:10px;" title="Gera um arquivo .cube 3D LUT (33³) para DaVinci Resolve, Premiere e OBS">Exportar .cube</button>
+                <button class="btn" id="btn-exp-look" style="height:24px;font-size:10px;">Salvar .look</button>
+                <button class="btn" id="btn-save-user-look" style="height:24px;font-size:10px;" title="Salva o grade atual na sua aba Looks">+ Novo Look</button>
                 <input type="file" id="inp-lut" accept=".cube" class="hidden" />
+              </div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;margin-top:5px;">
+                <button class="btn" id="btn-copy-grade" style="height:22px;font-size:9.5px;">Copiar Cor</button>
+                <button class="btn" id="btn-paste-grade" style="height:22px;font-size:9.5px;">Colar Cor</button>
               </div>
               <div id="lut-lbl" style="font-family:var(--font-mono);font-size:9px;color:var(--accent-text);margin-top:4px;"></div>
             </div>
@@ -2156,34 +2170,71 @@
        TRANSITIONS, ANIMATIONS & PRO TRANSFORM CATALOG
        ============================================================ */
     const TRANSITIONS = [
-      { id: 'none', name: 'Corte Seco', sub: 'Sem transição' },
-      { id: 'dissolve', name: 'Dissolve', sub: 'Opacidade suave' },
-      { id: 'fade-black', name: 'Fade Preto', sub: 'Dip to Black' },
-      { id: 'fade-white', name: 'Fade Branco', sub: 'Dip to White' },
-      { id: 'wipe-left', name: 'Wipe Esq.', sub: 'Cortina lateral' },
-      { id: 'wipe-right', name: 'Wipe Dir.', sub: 'Cortina lateral' },
-      { id: 'wipe-up', name: 'Wipe Cima', sub: 'Cortina vertical' },
-      { id: 'wipe-down', name: 'Wipe Baixo', sub: 'Cortina vertical' },
-      { id: 'iris', name: 'Íris Cinema', sub: 'Abertura circular' },
-      { id: 'zoom-in', name: 'Zoom In', sub: 'Entrada por escala' },
-      { id: 'zoom-out', name: 'Zoom Out', sub: 'Recuo por escala' },
-      { id: 'slide-left', name: 'Slide Esq.', sub: 'Empurrão lateral' },
-      { id: 'slide-right', name: 'Slide Dir.', sub: 'Empurrão lateral' },
-      { id: 'blur-fade', name: 'Blur Fade', sub: 'Desfoque óptico' },
-      { id: 'flash', name: 'Flash', sub: 'Impacto branco' },
+      // Clássicas
+      { id: 'none', name: 'Corte Seco', sub: 'Sem transição', cat: 'classica' },
+      { id: 'dissolve', name: 'Dissolve Suave', sub: 'Cross dissolve', cat: 'classica' },
+      { id: 'fade-black', name: 'Dip to Black', sub: 'Mergulho no preto', cat: 'classica' },
+      { id: 'fade-white', name: 'Dip to White', sub: 'Mergulho no branco', cat: 'classica' },
+      { id: 'fade-amber', name: 'Dip Dourado', sub: 'Âmbar nostálgico', cat: 'classica' },
+      { id: 'fade-blue', name: 'Dip Noturno', sub: 'Azul crepúsculo', cat: 'classica' },
+      // Cinema & Filme
+      { id: 'flash', name: 'Flash 35mm', sub: 'Obturador rápido', cat: 'cinema' },
+      { id: 'film-burn', name: 'Film Burn', sub: 'Light leak âmbar', cat: 'cinema' },
+      { id: 'shutter-flash', name: 'Gate Flash 16mm', sub: 'Queima de fotograma', cat: 'cinema' },
+      { id: 'ev-fade', name: 'EV Overexposure', sub: 'Fade por exposição', cat: 'cinema' },
+      { id: 'iris', name: 'Íris Cinema', sub: 'Abertura circular', cat: 'cinema' },
+      { id: 'iris-oval', name: 'Íris Anamórfica', sub: 'Elipse 2.39:1', cat: 'cinema' },
+      { id: 'split-h', name: 'Cortina Dupla', sub: 'Abertura horizontal', cat: 'cinema' },
+      { id: 'split-v', name: 'Barn Doors', sub: 'Abertura vertical', cat: 'cinema' },
+      // Óptica & Luz
+      { id: 'blur-fade', name: 'Focus Pull', sub: 'Desfoque de lente', cat: 'optica' },
+      { id: 'zoom-blur', name: 'Zoom Blur', sub: 'Arrasto óptico', cat: 'optica' },
+      { id: 'bloom-flash', name: 'Halation Bloom', sub: 'Brilho de película', cat: 'optica' },
+      { id: 'rgb-split', name: 'RGB Split', sub: 'Aberração cromática', cat: 'optica' },
+      { id: 'anamorphic-flare', name: 'Flare Anamórfico', sub: 'Streak azul cinema', cat: 'optica' },
+      { id: 'prism', name: 'Prisma de Cristal', sub: 'Refração dupla', cat: 'optica' },
+      { id: 'luma-dark', name: 'Luma Sombras', sub: 'Fade por escuridão', cat: 'optica' },
+      { id: 'luma-bright', name: 'Luma Luzes', sub: 'Fade por brilho', cat: 'optica' },
+      // Câmera & Movimento
+      { id: 'whip-left', name: 'Whip Pan Esq.', sub: 'Chicote + blur', cat: 'camera' },
+      { id: 'whip-right', name: 'Whip Pan Dir.', sub: 'Chicote + blur', cat: 'camera' },
+      { id: 'whip-up', name: 'Whip Tilt Cima', sub: 'Subida rápida', cat: 'camera' },
+      { id: 'whip-down', name: 'Whip Tilt Baixo', sub: 'Descida rápida', cat: 'camera' },
+      { id: 'zoom-in', name: 'Zoom In Punch', sub: 'Entrada por impacto', cat: 'camera' },
+      { id: 'zoom-out', name: 'Zoom Out Punch', sub: 'Recuo por impacto', cat: 'camera' },
+      { id: 'spin-cw', name: 'Giro Horário', sub: 'Spin dinâmico CW', cat: 'camera' },
+      { id: 'spin-ccw', name: 'Giro Anti-horário', sub: 'Spin dinâmico CCW', cat: 'camera' },
+      { id: 'slide-left', name: 'Slide Esq.', sub: 'Empurrão lateral', cat: 'camera' },
+      { id: 'slide-right', name: 'Slide Dir.', sub: 'Empurrão lateral', cat: 'camera' },
+      // Geométricas & Wipes
+      { id: 'wipe-left', name: 'Wipe Esquerda', sub: 'Cortina lateral', cat: 'geo' },
+      { id: 'wipe-right', name: 'Wipe Direita', sub: 'Cortina lateral', cat: 'geo' },
+      { id: 'wipe-up', name: 'Wipe Cima', sub: 'Cortina vertical', cat: 'geo' },
+      { id: 'wipe-down', name: 'Wipe Baixo', sub: 'Cortina vertical', cat: 'geo' },
+      { id: 'wipe-diag', name: 'Wipe Diagonal', sub: 'Corte em 45°', cat: 'geo' },
+      { id: 'blinds', name: 'Persiana Cinema', sub: 'Venetian blinds', cat: 'geo' },
+      { id: 'glitch', name: 'Glitch Digital', sub: 'Corte interferência', cat: 'geo' },
     ];
 
     const ANIMATIONS = [
       { id: 'none', name: 'Estático', sub: 'Sem movimento' },
-      { id: 'zoom-in', name: 'Zoom In Lento', sub: 'Push-in cinema' },
-      { id: 'zoom-out', name: 'Zoom Out Lento', sub: 'Pull-out dramático' },
+      { id: 'zoom-in', name: 'Push-In 35mm', sub: 'Aproximação suave' },
+      { id: 'zoom-out', name: 'Pull-Out Épico', sub: 'Recuo dramático' },
+      { id: 'ken-burns-in', name: 'Ken Burns In', sub: 'Zoom + pan cinema' },
+      { id: 'ken-burns-out', name: 'Ken Burns Out', sub: 'Recuo + pan suave' },
+      { id: 'dolly-zoom', name: 'Vertigo (Dolly)', sub: 'Tensão de perspectiva' },
       { id: 'pan-left', name: 'Pan Esquerda', sub: 'Deslizar ←' },
       { id: 'pan-right', name: 'Pan Direita', sub: 'Deslizar →' },
       { id: 'tilt-up', name: 'Tilt Cima', sub: 'Subir câmera ↑' },
       { id: 'tilt-down', name: 'Tilt Baixo', sub: 'Descer câmera ↓' },
       { id: 'drift', name: 'Respiração', sub: 'Câmera orgânica' },
-      { id: 'pulse', name: 'Pulso', sub: 'Impacto rítmico' },
-      { id: 'shake', name: 'Tremor (Shake)', sub: 'Câmera na mão' },
+      { id: 'float-up', name: 'Levitar Suave', sub: 'Subida flutuante' },
+      { id: 'roll-subtle', name: 'Giro Sutil', sub: 'Roll cinematográfico' },
+      { id: 'whip-settle', name: 'Whip Settle', sub: 'Chegada dinâmica' },
+      { id: 'cinema-focus', name: 'Rack Focus', sub: 'Foco progressivo' },
+      { id: 'pulse', name: 'Pulso Rítmico', sub: 'Impacto suave' },
+      { id: 'shake', name: 'Handheld (Mão)', sub: 'Tremor realista' },
+      { id: 'vignette-pulse', name: 'Respiro Luz', sub: 'Pulso de escala sutil' },
     ];
 
     function applyEase(t, mode) {
@@ -2244,7 +2295,9 @@
       const c = state.clips.find(x => x.id === state.selectedClipId);
       document.getElementById('tr-sel-lbl').textContent = c ? c.label.slice(0, 14) : 'Sem clipe';
       const activeId = c ? (state.trSide === 'out' ? (c.transOut || 'none') : (c.transIn || 'none')) : 'none';
-      box.innerHTML = TRANSITIONS.map(t => `<button class="fx-card ${activeId===t.id?'active':''}" data-tr-id="${t.id}">
+      const catFilter = state.trCat || 'all';
+      const list = catFilter === 'all' ? TRANSITIONS : TRANSITIONS.filter(t => t.cat === catFilter);
+      box.innerHTML = list.map(t => `<button class="fx-card ${activeId===t.id?'active':''}" data-tr-id="${t.id}">
         <div class="fx-card-top"><span>${t.name}</span></div>
         <div class="fx-card-sub">${t.sub}</div>
       </button>`).join('');
@@ -2482,38 +2535,67 @@
         const prog = c.duration > 0 ? clamp(elapsed / c.duration, 0, 1, 0) : 0;
 
         // Calculate clip motion animation
-        let animScale = 1, animX = 0, animY = 0, animRot = 0;
+        let animScale = 1, animX = 0, animY = 0, animRot = 0, animBlur = 0;
         const amt = c.animAmt || 1;
         const ep = applyEase(prog, c.animEase || 'inout');
         switch (c.anim || 'none') {
           case 'zoom-in': animScale = 1 + 0.18 * amt * ep; break;
           case 'zoom-out': animScale = 1 + 0.18 * amt * (1 - ep); break;
-          case 'pan-left': animScale = 1.12; animX = (0.05 - 0.10 * ep) * amt * w; break;
-          case 'pan-right': animScale = 1.12; animX = (-0.05 + 0.10 * ep) * amt * w; break;
-          case 'tilt-up': animScale = 1.12; animY = (0.05 - 0.10 * ep) * amt * h; break;
-          case 'tilt-down': animScale = 1.12; animY = (-0.05 + 0.10 * ep) * amt * h; break;
+          case 'ken-burns-in': animScale = 1.02 + 0.22 * amt * ep; animX = (-0.03 + 0.06 * ep) * amt * w; animY = (-0.02 + 0.04 * ep) * amt * h; break;
+          case 'ken-burns-out': animScale = 1.24 - 0.20 * amt * ep; animX = (0.03 - 0.06 * ep) * amt * w; animY = (0.015 - 0.03 * ep) * amt * h; break;
+          case 'dolly-zoom': animScale = 1.0 + 0.28 * amt * Math.pow(ep, 1.4); animY = -0.02 * amt * ep * h; break;
+          case 'pan-left': animScale = 1.14; animX = (0.055 - 0.11 * ep) * amt * w; break;
+          case 'pan-right': animScale = 1.14; animX = (-0.055 + 0.11 * ep) * amt * w; break;
+          case 'tilt-up': animScale = 1.14; animY = (0.055 - 0.11 * ep) * amt * h; break;
+          case 'tilt-down': animScale = 1.14; animY = (-0.055 + 0.11 * ep) * amt * h; break;
           case 'drift': animScale = 1.05 + 0.025 * Math.sin(elapsed * 1.1); animX = Math.sin(elapsed * 0.7) * 14 * amt; animY = Math.cos(elapsed * 0.9) * 9 * amt; break;
+          case 'float-up': animScale = 1.08; animY = (0.035 - 0.07 * ep) * amt * h; animX = Math.sin(elapsed * 0.8) * 6 * amt; break;
+          case 'roll-subtle': animScale = 1.10; animRot = (-0.025 + 0.05 * ep) * amt; break;
+          case 'whip-settle': { const wp = applyEase(Math.min(1, elapsed / 0.55), 'out'); animScale = 1.06 + (1 - wp) * 0.08 * amt; animX = (1 - wp) * 0.14 * w * amt; animBlur = (1 - wp) * 10 * amt; break; }
+          case 'cinema-focus': { const fp = applyEase(Math.min(1, elapsed / 1.1), 'out'); animBlur = (1 - fp) * 14 * amt; animScale = 1 + 0.05 * ep * amt; break; }
           case 'pulse': animScale = 1 + Math.abs(Math.sin(elapsed * 3.14)) * 0.07 * amt; break;
-          case 'shake': animScale = 1.06; animX = Math.sin(elapsed * 37) * 8 * amt; animY = Math.cos(elapsed * 43) * 6 * amt; animRot = Math.sin(elapsed * 29) * 0.012 * amt; break;
+          case 'shake': animScale = 1.07; animX = Math.sin(elapsed * 37) * 8 * amt + Math.sin(elapsed * 11) * 3 * amt; animY = Math.cos(elapsed * 43) * 6 * amt; animRot = Math.sin(elapsed * 29) * 0.012 * amt; break;
+          case 'vignette-pulse': animScale = 1.02 + Math.sin(elapsed * 2.1) * 0.03 * amt; break;
         }
 
-        // Calculate transition progress (0 = hidden/start, 1 = fully visible)
-        let trAlpha = 1, trScale = 1, trX = 0, trY = 0, trBlur = 0, overlayColor = null, overlayAlpha = 0;
-        let clipShape = null, clipP = 1, clipDir = null;
+        // Calculate cinema transition progress (0 = hidden/start, 1 = fully visible)
+        let trAlpha = 1, trScale = 1, trX = 0, trY = 0, trRot = 0, trBlur = 0, trBright = 1, trContrast = 1;
+        let overlayColor = null, overlayAlpha = 0, fxMode = null, fxStrength = 0;
+        let clipShape = null, clipP = 1;
 
         const evalTrans = (type, p) => {
           if (!type || type === 'none') return;
           const e = applyEase(p, 'inout');
+          const inv = 1 - e;
           if (type === 'dissolve') trAlpha *= e;
-          else if (type === 'fade-black') { overlayColor = '#000'; overlayAlpha = Math.max(overlayAlpha, 1 - e); }
-          else if (type === 'fade-white') { overlayColor = '#FFF'; overlayAlpha = Math.max(overlayAlpha, 1 - e); }
-          else if (type === 'flash') { overlayColor = '#FFF'; overlayAlpha = Math.max(overlayAlpha, Math.pow(1 - e, 2.2)); }
-          else if (type === 'blur-fade') { trAlpha *= e; trBlur += (1 - e) * 18; }
-          else if (type === 'zoom-in') { trScale *= 0.65 + 0.35 * e; trAlpha *= e; }
-          else if (type === 'zoom-out') { trScale *= 1.45 - 0.45 * e; trAlpha *= e; }
-          else if (type === 'slide-left') { trX += (1 - e) * w; }
-          else if (type === 'slide-right') { trX -= (1 - e) * w; }
-          else if (type === 'wipe-left' || type === 'wipe-right' || type === 'wipe-up' || type === 'wipe-down' || type === 'iris') {
+          else if (type === 'fade-black') { overlayColor = '#000'; overlayAlpha = Math.max(overlayAlpha, inv); }
+          else if (type === 'fade-white') { overlayColor = '#FFF'; overlayAlpha = Math.max(overlayAlpha, inv); }
+          else if (type === 'fade-amber') { overlayColor = '#3D1E06'; overlayAlpha = Math.max(overlayAlpha, inv); }
+          else if (type === 'fade-blue') { overlayColor = '#081529'; overlayAlpha = Math.max(overlayAlpha, inv); }
+          else if (type === 'flash') { overlayColor = '#FFF'; overlayAlpha = Math.max(overlayAlpha, Math.pow(inv, 2.1)); trBright += inv * 1.4; }
+          else if (type === 'ev-fade') { trBright += Math.pow(inv, 1.5) * 3.0; trContrast -= inv * 0.35; trAlpha *= Math.min(1, e * 1.4); }
+          else if (type === 'shutter-flash') { overlayColor = '#FFEAD0'; overlayAlpha = Math.max(overlayAlpha, Math.pow(inv, 1.8) * 0.92); trScale *= 1 + inv * 0.06; }
+          else if (type === 'film-burn') { fxMode = 'film-burn'; fxStrength = Math.max(fxStrength, inv); trAlpha *= Math.min(1, e * 1.3); trBright += inv * 0.45; }
+          else if (type === 'bloom-flash') { fxMode = 'bloom'; fxStrength = Math.max(fxStrength, inv); trBlur += inv * 8; trBright += inv * 0.9; }
+          else if (type === 'anamorphic-flare') { fxMode = 'flare'; fxStrength = Math.max(fxStrength, inv); trAlpha *= Math.min(1, e * 1.4); }
+          else if (type === 'rgb-split') { fxMode = 'rgb'; fxStrength = Math.max(fxStrength, inv); trAlpha *= Math.min(1, e * 1.3); }
+          else if (type === 'prism') { fxMode = 'prism'; fxStrength = Math.max(fxStrength, inv); trScale *= 1 + inv * 0.14; trBlur += inv * 5; }
+          else if (type === 'glitch') { fxMode = 'glitch'; fxStrength = Math.max(fxStrength, inv); trX += (Math.sin(p * 71) * inv) * 26; }
+          else if (type === 'luma-dark') { trBright *= 0.15 + 0.85 * e; trContrast += inv * 1.4; trAlpha *= e; }
+          else if (type === 'luma-bright') { trBright += inv * 2.1; trContrast += inv * 0.8; trAlpha *= e; }
+          else if (type === 'blur-fade') { trAlpha *= e; trBlur += inv * 20; }
+          else if (type === 'zoom-blur') { trAlpha *= e; trScale *= 1.0 + inv * 0.35; trBlur += inv * 22; }
+          else if (type === 'zoom-in') { trScale *= 0.58 + 0.42 * e; trAlpha *= e; trBlur += inv * 6; }
+          else if (type === 'zoom-out') { trScale *= 1.55 - 0.55 * e; trAlpha *= e; trBlur += inv * 6; }
+          else if (type === 'spin-cw') { trScale *= 0.65 + 0.35 * e; trRot += inv * 0.65; trAlpha *= e; trBlur += inv * 8; }
+          else if (type === 'spin-ccw') { trScale *= 0.65 + 0.35 * e; trRot -= inv * 0.65; trAlpha *= e; trBlur += inv * 8; }
+          else if (type === 'whip-left') { trX += inv * w * 1.05; trBlur += Math.sin(e * Math.PI) * 18 + inv * 12; trScale *= 1 + inv * 0.08; }
+          else if (type === 'whip-right') { trX -= inv * w * 1.05; trBlur += Math.sin(e * Math.PI) * 18 + inv * 12; trScale *= 1 + inv * 0.08; }
+          else if (type === 'whip-up') { trY += inv * h * 1.05; trBlur += Math.sin(e * Math.PI) * 18 + inv * 12; trScale *= 1 + inv * 0.08; }
+          else if (type === 'whip-down') { trY -= inv * h * 1.05; trBlur += Math.sin(e * Math.PI) * 18 + inv * 12; trScale *= 1 + inv * 0.08; }
+          else if (type === 'slide-left') { trX += inv * w; }
+          else if (type === 'slide-right') { trX -= inv * w; }
+          else if (['wipe-left','wipe-right','wipe-up','wipe-down','wipe-diag','iris','iris-oval','split-h','split-v','blinds'].includes(type)) {
             clipShape = type; clipP = Math.min(clipP, e);
           }
         };
@@ -2533,19 +2615,40 @@
           else if (clipShape === 'wipe-right') sCtx.rect(w * (1 - clipP), 0, w * clipP, h);
           else if (clipShape === 'wipe-up') sCtx.rect(0, h * (1 - clipP), w, h * clipP);
           else if (clipShape === 'wipe-down') sCtx.rect(0, 0, w, h * clipP);
+          else if (clipShape === 'wipe-diag') {
+            const p2 = clipP * 2;
+            sCtx.moveTo(0, 0); sCtx.lineTo(w * p2, 0); sCtx.lineTo(0, h * p2); sCtx.closePath();
+          }
+          else if (clipShape === 'split-h') {
+            const hw = (w / 2) * clipP;
+            sCtx.rect(w / 2 - hw, 0, hw * 2, h);
+          }
+          else if (clipShape === 'split-v') {
+            const hh = (h / 2) * clipP;
+            sCtx.rect(0, h / 2 - hh, w, hh * 2);
+          }
+          else if (clipShape === 'blinds') {
+            const stripes = 8, sw = h / stripes;
+            for (let i = 0; i < stripes; i++) sCtx.rect(0, i * sw, w, sw * clipP);
+          }
           else if (clipShape === 'iris') sCtx.arc(w/2, h/2, Math.hypot(w, h) * 0.52 * clipP, 0, Math.PI * 2);
+          else if (clipShape === 'iris-oval') sCtx.ellipse(w/2, h/2, w * 0.68 * clipP, h * 0.44 * clipP, 0, 0, Math.PI * 2);
           sCtx.clip();
         }
 
-        const totalBlur = (c.blur || 0) + trBlur;
-        if (totalBlur > 0.2) sCtx.filter = `blur(${totalBlur.toFixed(1)}px)`;
+        const totalBlur = (c.blur || 0) + animBlur + trBlur;
+        const filters = [];
+        if (totalBlur > 0.2) filters.push(`blur(${totalBlur.toFixed(1)}px)`);
+        if (Math.abs(trBright - 1) > 0.02) filters.push(`brightness(${trBright.toFixed(2)})`);
+        if (Math.abs(trContrast - 1) > 0.02) filters.push(`contrast(${trContrast.toFixed(2)})`);
+        if (filters.length) sCtx.filter = filters.join(' ');
 
         const { drawW, drawH, natW, natH } = computeClipBaseSize(c, w, h);
         const scX = (c.scale ?? 1) * (c.scaleX ?? 1) * animScale * trScale;
         const scY = (c.scale ?? 1) * (c.scaleY ?? 1) * animScale * trScale;
         const pxOff = ((c.posX || 0) / 100) * w + animX + trX;
         const pyOff = ((c.posY || 0) / 100) * h + animY + trY;
-        const rotDeg = (c.rotation || 0) + (animRot * 180 / Math.PI);
+        const rotDeg = (c.rotation || 0) + ((animRot + trRot) * 180 / Math.PI);
         const rotRad = rotDeg * Math.PI / 180;
         const fx = c.flipH ? -1 : 1;
         const fy = c.flipV ? -1 : 1;
@@ -2575,6 +2678,54 @@
         try { sCtx.drawImage(m.el, -drawW / 2, -drawH / 2, drawW, drawH); } catch (e) {}
         sCtx.restore();
 
+        if (fxMode && fxStrength > 0.02) {
+          sCtx.save();
+          if (fxMode === 'film-burn') {
+            sCtx.globalCompositeOperation = 'screen';
+            const g1 = sCtx.createRadialGradient(w * 0.25, h * 0.35, 10, w * 0.3, h * 0.4, w * 0.75);
+            g1.addColorStop(0, `rgba(255,230,150,${(fxStrength * 0.92).toFixed(3)})`);
+            g1.addColorStop(0.35, `rgba(255,112,24,${(fxStrength * 0.78).toFixed(3)})`);
+            g1.addColorStop(0.75, `rgba(180,28,12,${(fxStrength * 0.45).toFixed(3)})`);
+            g1.addColorStop(1, 'rgba(0,0,0,0)');
+            sCtx.fillStyle = g1; sCtx.fillRect(0, 0, w, h);
+          } else if (fxMode === 'flare') {
+            sCtx.globalCompositeOperation = 'screen';
+            const gy = h * 0.5;
+            const g2 = sCtx.createLinearGradient(0, gy - h * 0.14, 0, gy + h * 0.14);
+            g2.addColorStop(0, 'rgba(60,170,255,0)');
+            g2.addColorStop(0.5, `rgba(190,235,255,${(fxStrength * 0.95).toFixed(3)})`);
+            g2.addColorStop(1, 'rgba(60,170,255,0)');
+            sCtx.fillStyle = g2; sCtx.fillRect(0, gy - h * 0.14, w, h * 0.28);
+            const g3 = sCtx.createRadialGradient(w * 0.5, gy, 4, w * 0.5, gy, w * 0.42);
+            g3.addColorStop(0, `rgba(255,255,255,${(fxStrength * 0.9).toFixed(3)})`);
+            g3.addColorStop(0.4, `rgba(90,190,255,${(fxStrength * 0.5).toFixed(3)})`);
+            g3.addColorStop(1, 'rgba(0,0,0,0)');
+            sCtx.fillStyle = g3; sCtx.fillRect(0, 0, w, h);
+          } else if (fxMode === 'bloom') {
+            sCtx.globalCompositeOperation = 'screen';
+            sCtx.globalAlpha = clamp(fxStrength * 0.65, 0, 1, 0);
+            sCtx.filter = 'blur(26px) brightness(1.6)';
+            try { sCtx.drawImage(m.el, 0, 0, w, h); } catch (e) {}
+          } else if (fxMode === 'rgb' || fxMode === 'prism') {
+            sCtx.globalCompositeOperation = 'screen';
+            const off = (fxMode === 'prism' ? 28 : 22) * fxStrength;
+            sCtx.globalAlpha = clamp(fxStrength * 0.55, 0, 1, 0);
+            try { sCtx.drawImage(m.el, -off, 0, w, h); } catch (e) {}
+            try { sCtx.drawImage(m.el, off, fxMode === 'prism' ? -off * 0.35 : 0, w, h); } catch (e) {}
+          } else if (fxMode === 'glitch') {
+            const slices = 7;
+            for (let i = 0; i < slices; i++) {
+              const sy = (h / slices) * i, sh = h / slices;
+              const jx = Math.sin(state.playhead * 190 + i * 7.3) * 48 * fxStrength;
+              try { sCtx.drawImage(srcCanvas, 0, sy, w, sh, jx, sy, w, sh); } catch (e) {}
+            }
+            sCtx.fillStyle = `rgba(0,255,220,${(fxStrength * 0.22).toFixed(3)})`;
+            sCtx.fillRect(0, h * 0.28, w, h * 0.06);
+            sCtx.fillStyle = `rgba(255,40,90,${(fxStrength * 0.22).toFixed(3)})`;
+            sCtx.fillRect(0, h * 0.66, w, h * 0.05);
+          }
+          sCtx.restore();
+        }
         if (overlayColor && overlayAlpha > 0.01) {
           sCtx.save();
           sCtx.globalAlpha = clamp(overlayAlpha, 0, 1, 0);
@@ -2750,11 +2901,46 @@
         }
         tlCtx.restore();
 
-        if (c.id === state.selectedClipId) {
-          tlCtx.strokeStyle = cssVar('--accent'); tlCtx.lineWidth = 2;
+        const isSel = c.id === state.selectedClipId;
+        const isHov = typeof hoverClipId !== 'undefined' && c.id === hoverClipId;
+        if (isSel || isHov) {
+          const hw = Math.min(7, Math.max(4, w * 0.14));
+          tlCtx.strokeStyle = isSel ? cssVar('--accent') : 'rgba(255,154,77,0.72)';
+          tlCtx.lineWidth = isSel ? 2 : 1.2;
           tlCtx.beginPath(); tlCtx.roundRect(x+1, y+1, w-2, h-2, 3); tlCtx.stroke();
+          // Pro trim handles (left & right grip brackets)
+          tlCtx.fillStyle = isSel ? cssVar('--accent') : 'rgba(255,154,77,0.85)';
+          tlCtx.beginPath(); tlCtx.roundRect(x, y, hw, h, [3, 0, 0, 3]); tlCtx.fill();
+          tlCtx.beginPath(); tlCtx.roundRect(x + w - hw, y, hw, h, [0, 3, 3, 0]); tlCtx.fill();
+          // Crisp grip notch lines
+          tlCtx.strokeStyle = 'rgba(13,13,15,0.85)'; tlCtx.lineWidth = 1.2;
+          tlCtx.beginPath();
+          tlCtx.moveTo(x + hw/2, y + h*0.3); tlCtx.lineTo(x + hw/2, y + h*0.7);
+          tlCtx.moveTo(x + w - hw/2, y + h*0.3); tlCtx.lineTo(x + w - hw/2, y + h*0.7);
+          tlCtx.stroke();
         }
       });
+      // Floating live trim tooltip
+      if (drag && (drag.type === 'ts' || drag.type === 'te') && drag.c) {
+        const dc = drag.c;
+        const fmtT = sec => {
+          const t = Math.max(0, sec);
+          const m = Math.floor(t / 60), s = Math.floor(t % 60), cs = Math.floor((t % 1) * 100);
+          return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(cs).padStart(2,'0')}`;
+        };
+        const txt = drag.type === 'ts'
+          ? `IN ${fmtT(dc.inPoint || 0)} · DUR ${fmtT(dc.duration)}`
+          : `OUT ${fmtT((dc.inPoint || 0) + dc.duration * (dc.speed || 1))} · DUR ${fmtT(dc.duration)}`;
+        const ax = drag.type === 'ts' ? dc.start * pxS : (dc.start + dc.duration) * pxS;
+        tlCtx.font = '600 9.5px "JetBrains Mono", monospace';
+        const tw = tlCtx.measureText(txt).width + 12;
+        const bx = clamp(ax - tw / 2, 4, W - tw - 4, 4), by = 3;
+        tlCtx.fillStyle = 'rgba(13,13,15,0.92)';
+        tlCtx.strokeStyle = cssVar('--accent'); tlCtx.lineWidth = 1;
+        tlCtx.beginPath(); tlCtx.roundRect(bx, by, tw, 17, 4); tlCtx.fill(); tlCtx.stroke();
+        tlCtx.fillStyle = '#FFE4CE';
+        tlCtx.fillText(txt, bx + 6, by + 12);
+      }
 
       const px = state.playhead * pxS;
       tlCtx.strokeStyle = cssVar('--accent'); tlCtx.lineWidth = 1.5; tlCtx.beginPath(); tlCtx.moveTo(px+0.5, 0); tlCtx.lineTo(px+0.5, H); tlCtx.stroke();
@@ -2770,7 +2956,24 @@
       return t;
     }
 
-    let drag = null;
+    let drag = null, hoverClipId = null;
+    tlCv.addEventListener('pointerleave', () => { if (!drag && hoverClipId) { hoverClipId = null; tlCv.style.cursor = 'default'; renderTimeline(); } });
+    tlCv.addEventListener('pointermove', e => {
+      if (drag) return;
+      const r = tlCv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, t = Math.max(0, x / state.tlZoom);
+      if (y <= RH) { tlCv.style.cursor = 'ew-resize'; if (hoverClipId) { hoverClipId = null; renderTimeline(); } return; }
+      const tr = state.tracks[Math.floor((y - RH) / (state.trackH || 36))];
+      const hit = state.clips.find(c => c.track === tr && t >= c.start - 0.08 && t <= c.start + c.duration + 0.08);
+      if (hit) {
+        const cx = hit.start * state.tlZoom, ce = (hit.start + hit.duration) * state.tlZoom, w = Math.max(12, ce - cx);
+        const grab = Math.min(12, Math.max(7, w * 0.22));
+        tlCv.style.cursor = (Math.abs(x - cx) <= grab || Math.abs(x - ce) <= grab) ? 'ew-resize' : 'grab';
+        if (hoverClipId !== hit.id) { hoverClipId = hit.id; renderTimeline(); }
+      } else {
+        tlCv.style.cursor = 'default';
+        if (hoverClipId) { hoverClipId = null; renderTimeline(); }
+      }
+    });
     tlCv.addEventListener('pointerdown', e => {
       const r = tlCv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, t = Math.max(0, x / state.tlZoom);
       if (y <= RH) {
@@ -2779,12 +2982,17 @@
         drag = { type:'scrub' }; updTC(); renderTimeline(); renderFrame(); return;
       }
       const tr = state.tracks[Math.floor((y - RH) / (state.trackH || 36))];
-      const hit = state.clips.find(c => c.track === tr && t >= c.start && t <= c.start + c.duration);
+      const hit = state.clips.find(c => c.track === tr && t >= c.start - 0.08 && t <= c.start + c.duration + 0.08);
       if (hit) {
         state.selectedClipId = hit.id; syncSelectedClipGradeToState(); syncUI(); renderLooks(); renderClipProps(); renderTransGrid(); renderAnimGrid();
         if (state.tracksState[hit.track]?.locked) { toast('Faixa travada (clique em L para destravar)'); renderTimeline(); return; }
-        const cx = hit.start * state.tlZoom, ce = (hit.start + hit.duration) * state.tlZoom;
-        drag = Math.abs(x-ce)<8 ? {type:'te',c:hit,od:hit.duration,sx:x} : Math.abs(x-cx)<8 ? {type:'ts',c:hit,os:hit.start,od:hit.duration,sx:x} : {type:'mv',c:hit,os:hit.start,sx:x};
+        const cx = hit.start * state.tlZoom, ce = (hit.start + hit.duration) * state.tlZoom, w = Math.max(12, ce - cx);
+        const grab = Math.min(12, Math.max(7, w * 0.22));
+        drag = Math.abs(x - ce) <= grab
+          ? { type:'te', c:hit, os:hit.start, od:hit.duration, oin:hit.inPoint || 0, sx:x }
+          : Math.abs(x - cx) <= grab
+            ? { type:'ts', c:hit, os:hit.start, od:hit.duration, oin:hit.inPoint || 0, sx:x }
+            : { type:'mv', c:hit, os:hit.start, sx:x };
         pushHist();
       } else { state.playhead = snapTime(t, null); drag = { type:'scrub' }; updTC(); renderFrame(); }
       renderTimeline();
@@ -2808,10 +3016,35 @@
         state.dirty = true; updateHistUI();
         renderTimeline(); renderFrame();
       }
-      else if (drag.type === 'te') { drag.c.duration = Math.max(0.4, Number((drag.od + dt).toFixed(2))); renderTimeline(); renderFrame(); }
-      else if (drag.type === 'ts') { const cl = clamp(dt, -drag.os, drag.od - 0.4, 0); drag.c.start = Number((drag.os+cl).toFixed(2)); drag.c.duration = Number((drag.od-cl).toFixed(2)); renderTimeline(); renderFrame(); }
+      else if (drag.type === 'te') {
+        const sp = drag.c.speed || 1;
+        const m = state.media.find(x => x.id === drag.c.mediaId);
+        const maxDur = (m && (m.kind === 'video' || m.kind === 'audio') && Number.isFinite(m.duration) && m.duration > 0)
+          ? Math.max(0.2, (m.duration - (drag.c.inPoint || 0)) / sp)
+          : 36000;
+        const rawEnd = snapTime(drag.os + drag.od + dt, drag.c.id);
+        drag.c.duration = Number(clamp(rawEnd - drag.os, 0.2, maxDur, drag.od).toFixed(2));
+        state.dirty = true; updateHistUI();
+        renderTimeline(); renderClipProps(); renderFrame();
+      }
+      else if (drag.type === 'ts') {
+        const sp = drag.c.speed || 1;
+        const m = state.media.find(x => x.id === drag.c.mediaId);
+        const minShiftByIn = (m && (m.kind === 'video' || m.kind === 'audio')) ? -(drag.oin / sp) : -drag.os;
+        const minShift = Math.max(-drag.os, minShiftByIn);
+        const maxShift = drag.od - 0.2;
+        const rawStart = snapTime(drag.os + dt, drag.c.id);
+        const cl = clamp(rawStart - drag.os, minShift, maxShift, 0);
+        drag.c.start = Number((drag.os + cl).toFixed(2));
+        drag.c.duration = Number((drag.od - cl).toFixed(2));
+        if (m && (m.kind === 'video' || m.kind === 'audio')) {
+          drag.c.inPoint = Number(Math.max(0, drag.oin + cl * sp).toFixed(2));
+        }
+        state.dirty = true; updateHistUI();
+        renderTimeline(); renderClipProps(); renderFrame();
+      }
     });
-    window.addEventListener('pointerup', () => { drag = null; });
+    window.addEventListener('pointerup', () => { if (drag) { drag = null; renderTimeline(); } });
     document.getElementById('tl-scroll').addEventListener('wheel', e => {
       if (e.ctrlKey || e.metaKey) { e.preventDefault(); state.tlZoom = clamp(state.tlZoom + (e.deltaY<0?(state.tlZoom<16?3:14):(state.tlZoom<=16?-3:-14)), 1, 300, 64); document.getElementById('c-zoom').value = state.tlZoom; renderTimeline(); }
     }, { passive: false });
@@ -3653,7 +3886,129 @@
         if (gl && lutTex) { gl.bindTexture(gl.TEXTURE_3D, lutTex); gl.texImage3D(gl.TEXTURE_3D,0,gl.RGBA,sz,sz,sz,0,gl.RGBA,gl.UNSIGNED_BYTE,state.lut3d.data); }
         document.getElementById('lut-lbl').textContent = `LUT 3D: ${f.name} (${sz}³)`; renderFrame(); toast('LUT 3D carregada');
       });
-      document.getElementById('btn-exp-look').addEventListener('click', () => { downloadBlob(new Blob([JSON.stringify({id:state.activePresetId||'custom',name:document.getElementById('look-active-lbl').textContent,defaultIntensity:state.intensity,color:state.color,wheels:state.wheels,texture:state.texture},null,2)],{type:'application/json'}), (state.activePresetId||'custom')+'.mimosa-look'); });
+      document.querySelectorAll('[data-tr-cat]').forEach(b => b.addEventListener('click', () => {
+        document.querySelectorAll('[data-tr-cat]').forEach(x => x.classList.remove('active'));
+        b.classList.add('active');
+        state.trCat = b.dataset.trCat;
+        renderTransGrid();
+      }));
+
+      // Export real 33x33x33 .cube 3D LUT by evaluating the active WebGL2 grade shader
+      document.getElementById('btn-exp-cube').addEventListener('click', () => {
+        if (!gl) { toast('WebGL2 indisponível para gerar LUT .cube'); return; }
+        const N = 33, total = N * N * N;
+        const w = N * N, h = N;
+        const src = new Uint8Array(w * h * 4);
+        let idx = 0;
+        for (let b = 0; b < N; b++) {
+          for (let g = 0; g < N; g++) {
+            for (let r = 0; r < N; r++) {
+              src[idx++] = Math.round((r / (N - 1)) * 255);
+              src[idx++] = Math.round((g / (N - 1)) * 255);
+              src[idx++] = Math.round((b / (N - 1)) * 255);
+              src[idx++] = 255;
+            }
+          }
+        }
+        const savedW = glCanvas.width, savedH = glCanvas.height;
+        const tmpTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, tmpTex);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, src);
+
+        const fb = gl.createFramebuffer();
+        const outTex = gl.createTexture();
+        gl.bindTexture(gl.TEXTURE_2D, outTex);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, w, h, 0, gl.RGBA, gl.UNSIGNED_BYTE, null);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+        gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, outTex, 0);
+        gl.viewport(0, 0, w, h);
+
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, tmpTex);
+        if (typeof uploadCurveTex === 'function') uploadCurveTex();
+        gl.uniform1f(gl.getUniformLocation(prog, 'u_split'), 0.0);
+        gl.uniform1f(gl.getUniformLocation(prog, 'u_bypass'), 0.0);
+        gl.uniform1f(gl.getUniformLocation(prog, 'u_grain'), 0.0);
+        gl.uniform1f(gl.getUniformLocation(prog, 'u_vignette'), 0.0);
+        gl.drawArrays(gl.TRIANGLES, 0, 6);
+
+        const px = new Uint8Array(w * h * 4);
+        gl.readPixels(0, 0, w, h, gl.RGBA, gl.UNSIGNED_BYTE, px);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        gl.deleteTexture(tmpTex); gl.deleteTexture(outTex); gl.deleteFramebuffer(fb);
+        gl.viewport(0, 0, savedW, savedH);
+
+        const title = (document.getElementById('look-active-lbl').textContent || 'Mimosa Look').replace(/[^a-zA-Z0-9 _-]/g, '');
+        const lines = [
+          `TITLE "${title}"`,
+          `# Generated by Mimosa Studio (WebGL2 3D LUT)`,
+          `LUT_3D_SIZE ${N}`,
+          `DOMAIN_MIN 0.0 0.0 0.0`,
+          `DOMAIN_MAX 1.0 1.0 1.0`,
+          ``
+        ];
+        for (let i = 0; i < total; i++) {
+          const p = i * 4;
+          lines.push(`${(px[p]/255).toFixed(6)} ${(px[p+1]/255).toFixed(6)} ${(px[p+2]/255).toFixed(6)}`);
+        }
+        const fname = (state.activePresetId || 'mimosa-custom') + '.cube';
+        downloadBlob(new Blob([lines.join('\n')], { type: 'text/plain' }), fname);
+        toast('LUT .cube (33³) exportada: ' + fname);
+      });
+
+      // Save current grade as a reusable custom Look in the Looks catalog
+      document.getElementById('btn-save-user-look').addEventListener('click', () => {
+        const name = (prompt('Nome do novo filtro / Look:', 'Meu Look Cinema') || '').trim();
+        if (!name) return;
+        const custom = {
+          id: 'user_' + Date.now(),
+          name: name.slice(0, 32),
+          cat: 'custom',
+          sub: 'Look personalizado',
+          badge: 'USER',
+          defaultIntensity: state.intensity,
+          color: { ...state.color },
+          wheels: { lift: [...state.wheels.lift], gamma: [...state.wheels.gamma], gain: [...state.wheels.gain] },
+          texture: { ...state.texture },
+          curves: state.curves ? JSON.parse(JSON.stringify(state.curves)) : undefined,
+          hsl: state.hsl ? JSON.parse(JSON.stringify(state.hsl)) : undefined,
+        };
+        if (Array.isArray(PRESETS)) PRESETS.unshift(custom);
+        try {
+          const saved = JSON.parse(localStorage.getItem('mimosa_user_looks') || '[]');
+          saved.unshift(custom);
+          localStorage.setItem('mimosa_user_looks', JSON.stringify(saved.slice(0, 30)));
+        } catch (e) {}
+        state.activePresetId = custom.id;
+        renderLooks();
+        toast('Novo Look salvo: ' + custom.name);
+      });
+
+      // Copy / Paste Color Grade between clips
+      document.getElementById('btn-copy-grade').addEventListener('click', () => {
+        state.fxClipboard = makeGradeClone({ activePresetId: state.activePresetId, intensity: state.intensity, color: state.color, wheels: state.wheels, texture: state.texture, curves: state.curves, hsl: state.hsl });
+        toast('Coloração copiada!');
+      });
+      document.getElementById('btn-paste-grade').addEventListener('click', () => {
+        if (!state.fxClipboard) { toast('Copie uma coloração primeiro'); return; }
+        pushHist();
+        const g = makeGradeClone(state.fxClipboard);
+        Object.assign(state, { activePresetId: g.activePresetId, intensity: g.intensity, color: g.color, wheels: g.wheels, texture: g.texture });
+        if (g.curves) state.curves = g.curves;
+        if (g.hsl) state.hsl = g.hsl;
+        const sel = state.clips.find(x => x.id === state.selectedClipId);
+        if (sel) sel.grade = g;
+        syncUI(); renderLooks(); renderFrame(); updateScopes(true);
+        toast('Coloração colada no clipe!');
+      });
+
+      document.getElementById('btn-exp-look').addEventListener('click', () => { downloadBlob(new Blob([JSON.stringify({id:state.activePresetId||'custom',name:document.getElementById('look-active-lbl').textContent,defaultIntensity:state.intensity,color:state.color,wheels:state.wheels,texture:state.texture,curves:state.curves,hsl:state.hsl},null,2)],{type:'application/json'}), (state.activePresetId||'custom')+'.mimosa-look'); });
 
       // Import media (click button OR drag-and-drop into Media Bin / Timeline)
       function importMediaFiles(fileList, opts = {}) {
