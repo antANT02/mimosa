@@ -657,6 +657,27 @@
     .tk-mv { width: 14px; height: 14px; font-size: 8px; line-height: 1; padding: 0; border: 0; background: transparent; color: var(--text-3); cursor: pointer; border-radius: 2px; }
     .tk-mv:hover { background: var(--surface-3); color: var(--text); }
 
+    /* ===== PER-TRACK RESIZE & HEADER QUICK ADD ===== */
+    .tl-h { position: relative; }
+    .tk-resize {
+      position: absolute; left: 0; right: 0; bottom: -2px; height: 5px;
+      cursor: ns-resize; z-index: 6; background: transparent;
+      transition: background 0.12s;
+    }
+    .tk-resize:hover, .tk-resize.active { background: var(--accent); opacity: 0.85; }
+    .tk-quick-bar {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px;
+      padding: 6px; border-top: 1px solid var(--line);
+      background: var(--surface);
+    }
+    .tk-quick-btn {
+      height: 22px; border-radius: 3px; border: 1px solid var(--line);
+      background: var(--bg); color: var(--text-2);
+      font-family: var(--font-mono); font-size: 9px; font-weight: 600;
+      cursor: pointer; transition: border-color 0.12s, color 0.12s, background 0.12s;
+    }
+    .tk-quick-btn:hover { border-color: var(--accent); color: var(--accent-text); background: var(--surface-2); }
+
     /* ===== DRAG & DROP IMPORT ===== */
     .drop-active {
       outline: 2px dashed var(--accent) !important;
@@ -1363,9 +1384,19 @@
     <div class="ctx-sep"></div>
     <button class="ctx-item" id="ctx-dup"><span>Duplicar Clipe</span><span class="menu-kbd">Ctrl+D</span></button>
     <button class="ctx-item" id="ctx-split"><span>Cortar no Playhead</span><span class="menu-kbd">B</span></button>
+    <button class="ctx-item" id="ctx-unlink"><span>Desvincular Áudio/Vídeo</span><span class="menu-kbd"></span></button>
     <button class="ctx-item" id="ctx-reset-grade"><span>Resetar Cor deste Clipe</span><span class="menu-kbd"></span></button>
     <div class="ctx-sep"></div>
     <button class="ctx-item" id="ctx-del" style="color:#f87171;"><span>Excluir Clipe</span><span class="menu-kbd">Del</span></button>
+  </div>
+
+  <div class="ctx-menu" id="track-ctx-menu" role="menu">
+    <button class="ctx-item" id="tctx-add-v"><span>+ Nova Faixa de Vídeo</span><span class="menu-kbd">V</span></button>
+    <button class="ctx-item" id="tctx-add-a"><span>+ Nova Faixa de Áudio</span><span class="menu-kbd">A</span></button>
+    <button class="ctx-item" id="tctx-add-t"><span>+ Nova Faixa de Título</span><span class="menu-kbd">T</span></button>
+    <div class="ctx-sep"></div>
+    <button class="ctx-item" id="tctx-reset-h"><span>Resetar Altura das Faixas</span></button>
+    <button class="ctx-item" id="tctx-del" style="color:#f87171;"><span>Remover esta Faixa</span></button>
   </div>
 
     <!-- MODAL: .MTS / AVCHD COMPATIBILIDADE -->
@@ -2408,13 +2439,115 @@
       return !ts.muted;
     }
 
+    // Per-track individual heights (Premiere / Resolve style)
+    function getTrackH(tr) {
+      if (!state.trackHeights) state.trackHeights = {};
+      return clamp(state.trackHeights[tr] || state.trackH || 36, 26, 140, 36);
+    }
+    function getTrackY(ti) {
+      let y = RH;
+      for (let i = 0; i < ti && i < state.tracks.length; i++) y += getTrackH(state.tracks[i]);
+      return y;
+    }
+    function getTotalTracksH() {
+      let h = RH;
+      for (let i = 0; i < state.tracks.length; i++) h += getTrackH(state.tracks[i]);
+      return h;
+    }
+    function hitTrackIdxAtY(y) {
+      let cur = RH;
+      for (let i = 0; i < state.tracks.length; i++) {
+        const th = getTrackH(state.tracks[i]);
+        if (y >= cur && y < cur + th) return i;
+        cur += th;
+      }
+      return -1;
+    }
+    function getLinkedClip(c) {
+      if (!c || !c.linkId) return null;
+      return state.clips.find(x => x.id !== c.id && x.linkId === c.linkId) || null;
+    }
+    function createLinkedAudioForVideo(videoClip) {
+      if (!videoClip || !videoClip.track.startsWith('V')) return null;
+      let aTr = state.tracks.find(t => t.startsWith('A'));
+      if (!aTr) return null;
+      const linkId = videoClip.linkId || ('lnk_' + Date.now() + '_' + Math.floor(Math.random() * 999));
+      videoClip.linkId = linkId;
+      const aClip = {
+        id: 'c_' + Date.now() + '_a_' + Math.floor(Math.random() * 999),
+        mediaId: videoClip.mediaId,
+        track: aTr,
+        label: videoClip.label,
+        start: videoClip.start,
+        duration: videoClip.duration,
+        inPoint: videoClip.inPoint || 0,
+        speed: videoClip.speed || 1,
+        opacity: 1,
+        volume: 1,
+        linkId,
+      };
+      state.clips.push(aClip);
+      return aClip;
+    }
+
+    // Real Web Audio Engine (High-Pass 90Hz -> 3-Band EQ -> Dialogue Compressor -> Master Gain)
+    const audioEngine = { ctx: null, hp: null, eqL: null, eqM: null, eqH: null, comp: null, master: null, wired: new WeakSet() };
+    function ensureAudioEngine() {
+      if (audioEngine.ctx) {
+        if (audioEngine.ctx.state === 'suspended') { try { audioEngine.ctx.resume(); } catch (e) {} }
+        return audioEngine;
+      }
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return null;
+      const ctx = new AC();
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90; hp.Q.value = 0.7;
+      const eqL = ctx.createBiquadFilter(); eqL.type = 'lowshelf'; eqL.frequency.value = 80;
+      const eqM = ctx.createBiquadFilter(); eqM.type = 'peaking'; eqM.frequency.value = 2400; eqM.Q.value = 1.1;
+      const eqH = ctx.createBiquadFilter(); eqH.type = 'highshelf'; eqH.frequency.value = 9000;
+      const comp = ctx.createDynamicsCompressor();
+      const master = ctx.createGain();
+      hp.connect(eqL); eqL.connect(eqM); eqM.connect(eqH); eqH.connect(comp); comp.connect(master); master.connect(ctx.destination);
+      Object.assign(audioEngine, { ctx, hp, eqL, eqM, eqH, comp, master });
+      applyAudioSettings();
+      return audioEngine;
+    }
+    function wireMediaToAudio(el) {
+      if (!el || audioEngine.wired.has(el)) return;
+      const ae = ensureAudioEngine(); if (!ae) return;
+      try {
+        const srcNode = ae.ctx.createMediaElementSource(el);
+        srcNode.connect(ae.hp);
+        audioEngine.wired.add(el);
+      } catch (e) {}
+    }
+    function applyAudioSettings() {
+      const ae = audioEngine; if (!ae.ctx) return;
+      const vol = parseInt(document.getElementById('c-aud-vol')?.value || '100', 10) / 100;
+      const gl = parseFloat(document.getElementById('c-eq-l')?.value || '0');
+      const gm = parseFloat(document.getElementById('c-eq-m')?.value || '0');
+      const gh = parseFloat(document.getElementById('c-eq-h')?.value || '0');
+      const compOn = Boolean(document.getElementById('c-comp')?.checked);
+      const hpOn = Boolean(document.getElementById('c-hp')?.checked);
+      const t = ae.ctx.currentTime;
+      ae.master.gain.setTargetAtTime(vol, t, 0.02);
+      ae.eqL.gain.setTargetAtTime(gl, t, 0.02);
+      ae.eqM.gain.setTargetAtTime(gm, t, 0.02);
+      ae.eqH.gain.setTargetAtTime(gh, t, 0.02);
+      ae.hp.frequency.setTargetAtTime(hpOn ? 90 : 10, t, 0.02);
+      ae.comp.threshold.setTargetAtTime(compOn ? -24 : 0, t, 0.02);
+      ae.comp.ratio.setTargetAtTime(compOn ? 6 : 1, t, 0.02);
+      ae.comp.attack.setTargetAtTime(0.008, t, 0.02);
+      ae.comp.release.setTargetAtTime(0.18, t, 0.02);
+    }
+
     function renderTrackHeaders() {
       const box = document.getElementById('tl-headers');
       if (!box) return;
       const spacer = `<div class="tl-h-spacer"><span id="tl-fps-lbl">${state.fps} FPS</span><span style="color:var(--accent-text);" id="mk-count">${state.markers.length ? state.markers.length + ' mk' : ''}</span></div>`;
       const rows = state.tracks.map(tr => {
         const ts = state.tracksState[tr];
-        return `<div class="tl-h">
+        const th = getTrackH(tr);
+        return `<div class="tl-h" data-tk-row="${tr}" style="height:${th}px;">
           <div class="tl-h-info"><code>${tr}</code><span>${ts.label}</span></div>
           <div class="tl-h-btns">
             <button class="tk-mv" data-tk-act="up" data-tk="${tr}" title="Mover trilha para cima">&uarr;</button>
@@ -2424,9 +2557,20 @@
             <button class="tk-btn ${ts.locked?'locked':''}" data-tk-act="lock" data-tk="${tr}" title="Travar / Destravar faixa">L</button>
             ${state.tracks.length > 1 && !['V1'].includes(tr) ? `<button class="tk-mv" data-tk-act="del" data-tk="${tr}" title="Remover trilha">&times;</button>` : ''}
           </div>
+          <div class="tk-resize" data-tk-resize="${tr}" title="Arraste para ajustar a altura desta faixa"></div>
         </div>`;
       }).join('');
-      box.innerHTML = spacer + rows;
+      const quickBar = `<div class="tk-quick-bar">
+        <button class="tk-quick-btn" id="hdr-add-v" type="button" title="Adicionar faixa de vídeo">+V</button>
+        <button class="tk-quick-btn" id="hdr-add-a" type="button" title="Adicionar faixa de áudio">+A</button>
+        <button class="tk-quick-btn" id="hdr-add-t" type="button" title="Adicionar faixa de título">+T</button>
+      </div>`;
+      box.innerHTML = spacer + rows + quickBar;
+
+      document.getElementById('hdr-add-v')?.addEventListener('click', () => addTrack('V', 'Vídeo'));
+      document.getElementById('hdr-add-a')?.addEventListener('click', () => addTrack('A', 'Áudio'));
+      document.getElementById('hdr-add-t')?.addEventListener('click', () => addTrack('T', 'Título'));
+
       box.querySelectorAll('[data-tk-act]').forEach(b => b.addEventListener('click', () => {
         const tr = b.dataset.tk, act = b.dataset.tkAct;
         const ts = state.tracksState[tr]; if (!ts) return;
@@ -2438,10 +2582,37 @@
         else if (act === 'dn' && idx >= 0 && idx < state.tracks.length - 1) { const tmp = state.tracks[idx+1]; state.tracks[idx+1] = tr; state.tracks[idx] = tmp; state.dirty = true; }
         else if (act === 'del') {
           if (state.clips.some(c => c.track === tr)) { toast('Esvazie os clipes desta trilha antes de remover'); return; }
-          state.tracks.splice(idx, 1); delete state.tracksState[tr]; state.dirty = true;
+          state.tracks.splice(idx, 1); delete state.tracksState[tr]; if (state.trackHeights) delete state.trackHeights[tr]; state.dirty = true;
         }
         renderTrackHeaders(); renderTimeline(); renderFrame();
       }));
+
+      // Individual per-track height resize by dragging the bottom edge
+      box.querySelectorAll('[data-tk-resize]').forEach(handle => {
+        handle.addEventListener('pointerdown', e => {
+          e.preventDefault(); e.stopPropagation();
+          const tr = handle.dataset.tkResize;
+          const startY = e.clientY, startH = getTrackH(tr);
+          handle.classList.add('active');
+          document.body.style.cursor = 'ns-resize';
+          const onMove = ev => {
+            const nh = clamp(startH + (ev.clientY - startY), 26, 140, 36);
+            if (!state.trackHeights) state.trackHeights = {};
+            state.trackHeights[tr] = nh;
+            const row = box.querySelector(`[data-tk-row="${tr}"]`);
+            if (row) row.style.height = nh + 'px';
+            renderTimeline();
+          };
+          const onUp = () => {
+            handle.classList.remove('active');
+            document.body.style.cursor = '';
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+          };
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+        });
+      });
     }
 
     function renderTransGrid() {
@@ -2974,7 +3145,7 @@
       document.getElementById('editor-view').style.setProperty('--track-h', TH + 'px');
       let maxE = 20; state.clips.forEach(c => { if (c.start + c.duration > maxE) maxE = c.start + c.duration; });
       state.duration = Math.ceil(maxE + 3);
-      const pxS = state.tlZoom, W = Math.max(960, Math.ceil(state.duration * pxS) + 80), H = RH + state.tracks.length * TH;
+      const pxS = state.tlZoom, W = Math.max(960, Math.ceil(state.duration * pxS) + 80), H = getTotalTracksH();
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
       tlCv.style.width = W + 'px'; tlCv.style.height = H + 'px';
       if (tlCv.width !== W * dpr || tlCv.height !== H * dpr) { tlCv.width = W * dpr; tlCv.height = H * dpr; }
@@ -2998,11 +3169,11 @@
       }
       // Subtle grid lines for tracks
       state.tracks.forEach((tr, i) => {
-        const y = RH + i * TH;
+        const y = getTrackY(i), th = getTrackH(tr);
         if (state.tracksState[tr]?.muted) {
-          tlCtx.fillStyle = 'rgba(0,0,0,0.32)'; tlCtx.fillRect(0, y, W, TH);
+          tlCtx.fillStyle = 'rgba(0,0,0,0.32)'; tlCtx.fillRect(0, y, W, th);
         }
-        tlCtx.strokeStyle = cssVar('--line'); tlCtx.beginPath(); tlCtx.moveTo(0, y+TH+0.5); tlCtx.lineTo(W, y+TH+0.5); tlCtx.stroke();
+        tlCtx.strokeStyle = cssVar('--line'); tlCtx.beginPath(); tlCtx.moveTo(0, y+th+0.5); tlCtx.lineTo(W, y+th+0.5); tlCtx.stroke();
       });
 
       // Timeline Markers
@@ -3017,7 +3188,8 @@
       const trackCol = tr => tr.startsWith('T') ? cssVar('--clip-t1') : tr.startsWith('A') ? (tr==='A2'?cssVar('--clip-a2'):cssVar('--clip-a1')) : (tr==='V1'?cssVar('--clip-v1'):cssVar('--clip-v2'));
       state.clips.forEach(c => {
         const ti = state.tracks.indexOf(c.track); if (ti < 0) return;
-        const x = c.start * pxS, w = Math.max(12, c.duration * pxS), y = RH + ti * TH + 2, h = TH - 4;
+        const th = getTrackH(c.track);
+        const x = c.start * pxS, w = Math.max(12, c.duration * pxS), y = getTrackY(ti) + 2, h = th - 4;
         const locked = Boolean(state.tracksState[c.track]?.locked);
         const muted = !isTrackAudibleOrVisible(c.track);
         tlCtx.save();
@@ -3047,6 +3219,7 @@
         const badges = [];
         if (c.speed && c.speed !== 1) badges.push(c.speed + 'x');
         if (c.anim && c.anim !== 'none') badges.push('FX');
+        if (c.linkId) badges.push('LINK');
         if (locked) badges.push('LOCK');
         tlCtx.fillStyle = '#F5F5F0'; tlCtx.font = '600 9.5px Inter, system-ui, sans-serif';
         tlCtx.fillText(c.label + (badges.length ? ' · ' + badges.join(' ') : ''), x + 6, y + Math.min(14, h * 0.56));
@@ -3117,7 +3290,7 @@
       if (drag) return;
       const r = tlCv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, t = Math.max(0, x / state.tlZoom);
       if (y <= RH) { tlCv.style.cursor = 'ew-resize'; if (hoverClipId) { hoverClipId = null; renderTimeline(); } return; }
-      const tr = state.tracks[Math.floor((y - RH) / (state.trackH || 36))];
+      const tr = state.tracks[hitTrackIdxAtY(y)];
       const hit = state.clips.find(c => c.track === tr && t >= c.start - 0.08 && t <= c.start + c.duration + 0.08);
       if (hit) {
         const cx = hit.start * state.tlZoom, ce = (hit.start + hit.duration) * state.tlZoom, w = Math.max(12, ce - cx);
@@ -3136,7 +3309,7 @@
         state.playhead = hitMk ? hitMk.time : snapTime(t, null);
         drag = { type:'scrub' }; updTC(); renderTimeline(); renderFrame(); return;
       }
-      const tr = state.tracks[Math.floor((y - RH) / (state.trackH || 36))];
+      const tr = state.tracks[hitTrackIdxAtY(y)];
       const hit = state.clips.find(c => c.track === tr && t >= c.start - 0.08 && t <= c.start + c.duration + 0.08);
       if (hit) {
         state.selectedClipId = hit.id; syncSelectedClipGradeToState(); syncUI(); renderLooks(); renderClipProps(); renderTransGrid(); renderAnimGrid();
@@ -3158,7 +3331,7 @@
       if (drag.type === 'scrub') { state.playhead = clamp(x / state.tlZoom, 0, state.duration, 0); updTC(); renderTimeline(); renderFrame(); }
       else if (drag.type === 'mv') {
         drag.c.start = Math.max(0, Number(snapTime(drag.os + dt, drag.c.id).toFixed(2)));
-        const ti = clamp(Math.floor((y - RH) / (state.trackH || 36)), 0, state.tracks.length - 1, 0);
+        const ti = clamp(hitTrackIdxAtY(y), 0, state.tracks.length - 1, 0);
         const targetTr = state.tracks[ti];
         const isAudioClip = drag.c.track.startsWith('A');
         const targetIsAudio = targetTr.startsWith('A');
@@ -3168,6 +3341,8 @@
             renderClipProps();
           }
         }
+        const lnkMv = getLinkedClip(drag.c);
+        if (lnkMv) lnkMv.start = drag.c.start;
         state.dirty = true; updateHistUI();
         renderTimeline(); renderFrame();
       }
@@ -3179,6 +3354,8 @@
           : 36000;
         const rawEnd = snapTime(drag.os + drag.od + dt, drag.c.id);
         drag.c.duration = Number(clamp(rawEnd - drag.os, 0.2, maxDur, drag.od).toFixed(2));
+        const lnkTe = getLinkedClip(drag.c);
+        if (lnkTe) lnkTe.duration = drag.c.duration;
         state.dirty = true; updateHistUI();
         renderTimeline(); renderClipProps(); renderFrame();
       }
@@ -3195,6 +3372,8 @@
         if (m && (m.kind === 'video' || m.kind === 'audio')) {
           drag.c.inPoint = Number(Math.max(0, drag.oin + cl * sp).toFixed(2));
         }
+        const lnkTs = getLinkedClip(drag.c);
+        if (lnkTs) { lnkTs.start = drag.c.start; lnkTs.duration = drag.c.duration; lnkTs.inPoint = drag.c.inPoint; }
         state.dirty = true; updateHistUI();
         renderTimeline(); renderClipProps(); renderFrame();
       }
@@ -3710,7 +3889,9 @@
         const end = state.clips.filter(c=>c.track===tr).reduce((a,c)=>Math.max(a,c.start+c.duration),0);
         const fullDur = (Number.isFinite(m.duration) && m.duration > 0) ? m.duration : (m.kind === 'image' ? 5 : 6);
         const nc = { id:'c_'+Date.now(), mediaId:m.id, track:tr, label:m.name, start:end, duration:fullDur, inPoint:0, speed:1, opacity:1 };
-        state.clips.push(nc); state.selectedClipId = nc.id;
+        state.clips.push(nc);
+        if (m.kind === 'video' && tr.startsWith('V')) createLinkedAudioForVideo(nc);
+        state.selectedClipId = nc.id;
         renderTimeline(); renderClipProps(); renderFrame(); toast('Inserido em ' + tr);
       }));
       if (window.lucide) lucide.createIcons();
@@ -3808,15 +3989,27 @@
       if (!t) { toast('Posicione o playhead sobre um clipe'); return; }
       pushHist();
       const d1 = Number((state.playhead - t.start).toFixed(2)), d2 = Number((t.duration - d1).toFixed(2));
-      const c2 = { ...t, id:'c_'+Date.now(), start:Number(state.playhead.toFixed(2)), duration:d2, inPoint:Number(((t.inPoint||0)+d1*(t.speed||1)).toFixed(2)) };
-      t.duration = d1; state.clips.push(c2); state.selectedClipId = c2.id;
+      const newLnk = t.linkId ? ('lnk_' + Date.now() + '_2') : null;
+      const lnk = getLinkedClip(t);
+      const c2 = { ...t, id:'c_'+Date.now(), start:Number(state.playhead.toFixed(2)), duration:d2, inPoint:Number(((t.inPoint||0)+d1*(t.speed||1)).toFixed(2)), linkId: newLnk };
+      t.duration = d1; state.clips.push(c2);
+      if (lnk && state.playhead > lnk.start + 0.15 && state.playhead < lnk.start + lnk.duration - 0.15) {
+        const l2 = { ...lnk, id:'c_'+Date.now()+'_la', start:c2.start, duration:d2, inPoint:Number(((lnk.inPoint||0)+d1*(lnk.speed||1)).toFixed(2)), linkId: newLnk };
+        lnk.duration = d1; state.clips.push(l2);
+      }
+      state.selectedClipId = c2.id;
       renderTimeline(); renderClipProps(); toast('Corte em ' + fmtTC(state.playhead));
     }
     function rippleDel() {
       const idx = state.clips.findIndex(c => c.id === state.selectedClipId);
       if (idx < 0) return;
       pushHist(); const rem = state.clips.splice(idx, 1)[0];
-      state.clips.forEach(c => { if (c.track===rem.track && c.start>=rem.start) c.start = Math.max(0, Number((c.start-rem.duration).toFixed(2))); });
+      const lnkDel = rem.linkId ? state.clips.findIndex(x => x.linkId === rem.linkId) : -1;
+      const remLnk = lnkDel >= 0 ? state.clips.splice(lnkDel, 1)[0] : null;
+      state.clips.forEach(c => {
+        if (c.track===rem.track && c.start>=rem.start) c.start = Math.max(0, Number((c.start-rem.duration).toFixed(2)));
+        if (remLnk && c.track===remLnk.track && c.start>=remLnk.start) c.start = Math.max(0, Number((c.start-remLnk.duration).toFixed(2)));
+      });
       state.selectedClipId = state.clips[0]?.id || null;
       renderTimeline(); renderClipProps(); renderTxtList(); renderFrame(); toast('Ripple Delete');
     }
@@ -4373,7 +4566,9 @@
               if (forcePlace && placedOffset !== null) placedOffset += fullDur;
               const nc = { id:'c_'+Date.now()+'_'+Math.floor(Math.random()*999), mediaId:item.id, track:tr, label:item.name, start:Number(startAt.toFixed(2)), duration:fullDur, inPoint:0, speed:1, opacity:1 };
               pushHist();
-              state.clips.push(nc); state.selectedClipId = nc.id;
+              state.clips.push(nc);
+              if (item.kind === 'video' && tr.startsWith('V')) createLinkedAudioForVideo(nc);
+              state.selectedClipId = nc.id;
               placed = true;
             }
             renderPool(); renderTimeline();
@@ -4405,7 +4600,7 @@
               if (handled) return; handled = true; clearTimeout(timer);
               const w = v.videoWidth || 1280, h = v.videoHeight || 720, dur = v.duration || 8;
               dbPutMedia({id,name:file.name,kind:'video',width:w,height:h,duration:dur,blob:file});
-              addAndPlace({id,name:file.name,kind:'video',el:v,width:w,height:h,duration:dur});
+              wireMediaToAudio(v); addAndPlace({id,name:file.name,kind:'video',el:v,width:w,height:h,duration:dur});
             };
             v.onerror = () => { clearTimeout(timer); onFail(); };
           } else if (isImageFile(file)) {
@@ -4419,7 +4614,7 @@
               if (doneA) return; doneA = true;
               const finalDur = (Number.isFinite(dur) && dur > 0) ? dur : 15;
               dbPutMedia({id,name:file.name,kind:'audio',duration:finalDur,blob:file});
-              addAndPlace({id,name:file.name,kind:'audio',el:a,duration:finalDur});
+              wireMediaToAudio(a); addAndPlace({id,name:file.name,kind:'audio',el:a,duration:finalDur});
             };
             a.onloadedmetadata = () => finishA(a.duration);
             a.onerror = () => finishA(15);
@@ -4505,7 +4700,18 @@
 
       const ba = (id, vid, suf) => document.getElementById(id).addEventListener('input', e => { document.getElementById(vid).textContent = e.target.value + suf; });
       ba('c-aud-vol','v-aud-vol','%'); ba('c-eq-l','v-eq-l',' dB'); ba('c-eq-m','v-eq-m',' dB'); ba('c-eq-h','v-eq-h',' dB');
-      document.getElementById('btn-sync-wf').addEventListener('click', () => toast('Formas de onda sincronizadas'));
+      ['c-aud-vol','c-eq-l','c-eq-m','c-eq-h','c-comp','c-hp'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
+          ensureAudioEngine();
+          applyAudioSettings();
+        });
+      });
+      document.getElementById('btn-sync-wf').addEventListener('click', () => {
+        state.media.forEach(m => { if (m.el && (m.kind === 'video' || m.kind === 'audio')) wireMediaToAudio(m.el); });
+        applyAudioSettings(); renderTimeline(); toast('Áudio Web Audio e ondas sincronizados');
+      });
 
       document.getElementById('btn-play').addEventListener('click', () => togglePlay());
       document.getElementById('btn-prev-f').addEventListener('click', () => { state.playhead=Math.max(0,state.playhead-1/state.fps); updTC(); renderTimeline(); renderFrame(); });
@@ -4622,7 +4828,7 @@
       tlCv.addEventListener('contextmenu', e => {
         e.preventDefault();
         const r = tlCv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top, t = Math.max(0, x / state.tlZoom);
-        const tr = state.tracks[Math.floor((y - RH) / (state.trackH || 36))];
+        const tr = state.tracks[hitTrackIdxAtY(y)];
         const hit = state.clips.find(c => c.track === tr && t >= c.start && t <= c.start + c.duration);
         if (!hit) { closeCtx(); return; }
         ctxClipId = hit.id;
@@ -4655,6 +4861,40 @@
       });
       document.getElementById('ctx-dup').addEventListener('click', duplicateSelectedClip);
       document.getElementById('ctx-split').addEventListener('click', splitClip);
+      document.getElementById('ctx-unlink').addEventListener('click', () => {
+        const c = state.clips.find(x => x.id === ctxClipId); if (!c || !c.linkId) { toast('Este clipe não está vinculado'); return; }
+        pushHist();
+        const partner = getLinkedClip(c);
+        c.linkId = null; if (partner) partner.linkId = null;
+        renderTimeline(); toast('Áudio e vídeo desvinculados!');
+      });
+
+      // Track Headers Right-Click Context Menu (blocks default browser menu)
+      const trackCtx = document.getElementById('track-ctx-menu');
+      let ctxTrackId = null;
+      const closeTrackCtx = () => trackCtx.classList.remove('open');
+      window.addEventListener('click', closeTrackCtx);
+      const tlHeaders = document.getElementById('tl-headers');
+      tlHeaders.addEventListener('contextmenu', e => {
+        e.preventDefault(); e.stopPropagation();
+        const row = e.target.closest('[data-tk-row]');
+        ctxTrackId = row ? row.dataset.tkRow : null;
+        const delBtn = document.getElementById('tctx-del');
+        delBtn.disabled = !ctxTrackId || ctxTrackId === 'V1';
+        trackCtx.style.left = Math.min(window.innerWidth - 220, e.clientX) + 'px';
+        trackCtx.style.top = Math.min(window.innerHeight - 190, e.clientY) + 'px';
+        trackCtx.classList.add('open');
+      });
+      document.getElementById('tctx-add-v').addEventListener('click', () => addTrack('V', 'Vídeo'));
+      document.getElementById('tctx-add-a').addEventListener('click', () => addTrack('A', 'Áudio'));
+      document.getElementById('tctx-add-t').addEventListener('click', () => addTrack('T', 'Título'));
+      document.getElementById('tctx-reset-h').addEventListener('click', () => { state.trackHeights = {}; renderTrackHeaders(); renderTimeline(); toast('Altura das faixas restaurada'); });
+      document.getElementById('tctx-del').addEventListener('click', () => {
+        if (!ctxTrackId || ctxTrackId === 'V1') return;
+        if (state.clips.some(c => c.track === ctxTrackId)) { toast('Esvazie os clipes desta faixa antes de remover'); return; }
+        const idx = state.tracks.indexOf(ctxTrackId);
+        if (idx >= 0) { state.tracks.splice(idx, 1); delete state.tracksState[ctxTrackId]; if (state.trackHeights) delete state.trackHeights[ctxTrackId]; state.dirty = true; renderTrackHeaders(); renderTimeline(); renderFrame(); toast('Faixa removida'); }
+      });
       document.getElementById('ctx-reset-grade').addEventListener('click', () => {
         const c = state.clips.find(x => x.id === ctxClipId); if (!c) return;
         pushHist();
