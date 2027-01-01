@@ -653,6 +653,17 @@
     .ctx-item:hover:not(:disabled) { background: var(--surface-3); }
     .ctx-item:disabled { opacity: 0.35; cursor: not-allowed; }
     .ctx-sep { height: 1px; background: var(--line); margin: 4px 0; }
+    .ctx-vol-wrap { padding: 5px 8px 6px; }
+    .ctx-vol-head { display:flex; align-items:center; justify-content:space-between; font-size:10px; font-weight:600; color:var(--text-2); margin-bottom:5px; }
+    .ctx-vol-head span:last-child { font-family:var(--font-mono); color:var(--accent-text); font-weight:500; }
+    .ctx-vol-pills { display:grid; grid-template-columns:repeat(4,1fr); gap:4px; }
+    .ctx-vol-btn { background:var(--surface-2); border:1px solid var(--line); border-radius:4px; color:var(--text); font-size:10px; font-family:var(--font-mono); padding:4px 2px; cursor:pointer; text-align:center; transition:background 0.12s, border-color 0.12s; }
+    .ctx-vol-btn:hover { background:var(--surface-3); border-color:var(--accent); }
+    .ctx-vol-btn.active { background:var(--accent); border-color:var(--accent); color:#0D0D0F; font-weight:700; }
+    .aud-scope-bar { display:grid; grid-template-columns:1fr 1fr; gap:4px; margin-bottom:8px; }
+    .aud-scope-btn { background:var(--surface-2); border:1px solid var(--line); border-radius:4px; color:var(--text-2); font-size:10.5px; font-weight:600; padding:5px 6px; cursor:pointer; transition:all 0.12s; }
+    .aud-scope-btn.active { background:var(--accent); border-color:var(--accent); color:#0D0D0F; }
+    .aud-target-lbl { font-size:10px; color:var(--text-2); margin-bottom:8px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; font-family:var(--font-mono); }
     .tl-headers { width: 158px; min-width: 158px; }
     .tk-mv { width: 14px; height: 14px; font-size: 8px; line-height: 1; padding: 0; border: 0; background: transparent; color: var(--text-3); cursor: pointer; border-radius: 2px; }
     .tk-mv:hover { background: var(--surface-3); color: var(--text); }
@@ -1216,17 +1227,31 @@
             </div>
             <div id="rp-audio" class="insp-section hidden">
               <div class="insp-title"><span>Mixer &amp; EQ (Web Audio)</span></div>
+              <div class="aud-scope-bar">
+                <button type="button" class="aud-scope-btn active" id="aud-scope-clip" data-aud-scope="clip">Clipe</button>
+                <button type="button" class="aud-scope-btn" id="aud-scope-master" data-aud-scope="master">Master (Projeto)</button>
+              </div>
+              <div class="aud-target-lbl" id="aud-target-lbl">Selecione um clipe na timeline</div>
               <div class="vu-wrap">
                 <div class="vu-row"><span>L</span><div class="vu-bar"><div class="vu-fill" id="vu-l"></div></div></div>
                 <div class="vu-row"><span>R</span><div class="vu-bar"><div class="vu-fill" id="vu-r"></div></div></div>
               </div>
-              <div class="sl-row"><div class="sl-head"><span>Volume Mestre</span><span class="sl-val" id="v-aud-vol">100%</span></div><input type="range" id="c-aud-vol" min="0" max="150" value="100" /></div>
-              <div class="sl-row"><div class="sl-head"><span>Graves (80Hz)</span><span class="sl-val" id="v-eq-l">0 dB</span></div><input type="range" id="c-eq-l" min="-12" max="12" value="0" /></div>
-              <div class="sl-row"><div class="sl-head"><span>Voz (2.4kHz)</span><span class="sl-val" id="v-eq-m">0 dB</span></div><input type="range" id="c-eq-m" min="-12" max="12" value="0" /></div>
-              <div class="sl-row"><div class="sl-head"><span>Ar (9kHz)</span><span class="sl-val" id="v-eq-h">0 dB</span></div><input type="range" id="c-eq-h" min="-12" max="12" value="0" /></div>
+              <div class="sl-row"><div class="sl-head"><span id="lbl-aud-vol">Volume</span><span class="sl-val" id="v-aud-vol" style="font-family:var(--font-mono);">100% (0.0 dB)</span></div><input type="range" id="c-aud-vol" min="0" max="200" step="1" value="100" /></div>
+              <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px;margin:-2px 0 10px;">
+                <button type="button" class="ctx-vol-btn" data-aud-preset="0" title="Mutado (-∞ dB)">0%</button>
+                <button type="button" class="ctx-vol-btn" data-aud-preset="0.5" title="-6.0 dB">50%</button>
+                <button type="button" class="ctx-vol-btn" data-aud-preset="1" title="0.0 dB">100%</button>
+                <button type="button" class="ctx-vol-btn" data-aud-preset="1.2" title="+1.6 dB">120%</button>
+              </div>
+              <div class="sl-row"><div class="sl-head"><span>Graves (80Hz)</span><span class="sl-val" id="v-eq-l" style="font-family:var(--font-mono);">0 dB</span></div><input type="range" id="c-eq-l" min="-12" max="12" step="0.5" value="0" /></div>
+              <div class="sl-row"><div class="sl-head"><span>Voz (2.4kHz)</span><span class="sl-val" id="v-eq-m" style="font-family:var(--font-mono);">0 dB</span></div><input type="range" id="c-eq-m" min="-12" max="12" step="0.5" value="0" /></div>
+              <div class="sl-row"><div class="sl-head"><span>Ar (9kHz)</span><span class="sl-val" id="v-eq-h" style="font-family:var(--font-mono);">0 dB</span></div><input type="range" id="c-eq-h" min="-12" max="12" step="0.5" value="0" /></div>
               <label style="display:flex;align-items:center;gap:6px;font-size:11px;margin:8px 0 5px;cursor:pointer;"><input type="checkbox" id="c-comp" />Compressor de Diálogo</label>
               <label style="display:flex;align-items:center;gap:6px;font-size:11px;margin-bottom:8px;cursor:pointer;"><input type="checkbox" id="c-hp" />Filtro High-Pass (90Hz)</label>
-              <button class="btn" id="btn-sync-wf" style="width:100%;">Sincronizar Forma de Onda</button>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;">
+                <button class="btn" id="btn-aud-reset" style="width:100%;">Resetar Áudio</button>
+                <button class="btn" id="btn-sync-wf" style="width:100%;">Sincronizar</button>
+              </div>
             </div>
           </div>
         </aside>
@@ -1386,6 +1411,16 @@
     <button class="ctx-item" id="ctx-dup"><span>Duplicar Clipe</span><span class="menu-kbd">Ctrl+D</span></button>
     <button class="ctx-item" id="ctx-split"><span>Cortar no Playhead</span><span class="menu-kbd">B</span></button>
     <button class="ctx-item" id="ctx-unlink"><span>Desvincular Áudio/Vídeo</span><span class="menu-kbd"></span></button>
+    <div class="ctx-sep"></div>
+    <div class="ctx-vol-wrap">
+      <div class="ctx-vol-head"><span>Definir Volume</span><span id="ctx-vol-readout">100% (0.0 dB)</span></div>
+      <div class="ctx-vol-pills">
+        <button type="button" class="ctx-vol-btn" data-ctx-vol="0" title="Mutado (-∞ dB)">0%</button>
+        <button type="button" class="ctx-vol-btn" data-ctx-vol="0.5" title="-6.0 dB">50%</button>
+        <button type="button" class="ctx-vol-btn" data-ctx-vol="1" title="0.0 dB">100%</button>
+        <button type="button" class="ctx-vol-btn" data-ctx-vol="1.2" title="+1.6 dB">120%</button>
+      </div>
+    </div>
     <button class="ctx-item" id="ctx-reset-grade"><span>Resetar Cor deste Clipe</span><span class="menu-kbd"></span></button>
     <div class="ctx-sep"></div>
     <button class="ctx-item" id="ctx-del" style="color:#f87171;"><span>Excluir Clipe</span><span class="menu-kbd">Del</span></button>
@@ -1688,6 +1723,7 @@
       projectName: 'Projeto Sem Título',
       fps: 24, aspect: '16:9', previewScale: 1, duration: 20, playhead: 0,
       isPlaying: false, shuttle: 1, markIn: 0, markOut: 20, guides: false, compare: false, split: 0.5,
+      audioScope: 'clip', masterAudio: { volume: 1, eqL: 0, eqM: 0, eqH: 0, comp: false, hp: false },
       activePresetId: null, intensity: 1,
       color: { ...DEF_COLOR }, wheels: { lift:[0,0,0], gamma:[0,0,0], gain:[0,0,0] }, texture: { ...DEF_TEX },
       media: [],
@@ -1990,7 +2026,7 @@
         if (rec.kind === 'video') {
           const v = document.createElement('video'); v.src = url; v.playsInline = true; v.preload = 'auto'; v.onseeked = () => { if (!state.isPlaying) renderFrame(); }; pool.appendChild(v);
           await new Promise(r => { v.onloadedmetadata = r; v.onerror = r; setTimeout(r, 1500); });
-          state.media.push({ id: mid, name: rec.name, kind: 'video', el: v, width: v.videoWidth || rec.width || 1280, height: v.videoHeight || rec.height || 720, duration: v.duration || rec.duration || 8 });
+          state.media.push({ id: mid, name: rec.name, kind: 'video', el: v, width: v.videoWidth || rec.width || 1280, height: v.videoHeight || rec.height || 720, duration: v.duration || rec.duration || 8 }); extractRealWaveform(mid, rec.blob);
           restored++;
         } else if (rec.kind === 'image') {
           const img = new Image(); img.src = url;
@@ -1998,7 +2034,7 @@
           state.media.push({ id: mid, name: rec.name, kind: 'image', el: img, thumb: url, width: img.naturalWidth || rec.width || 1280, height: img.naturalHeight || rec.height || 720, duration: rec.duration || 5 });
           restored++;
         } else {
-          const a = document.createElement('audio'); a.src = url; a.preload = 'metadata'; await new Promise(r => { a.onloadedmetadata = r; a.onerror = r; setTimeout(r, 1500); }); state.media.push({ id: mid, name: rec.name, kind: 'audio', el: a, duration: a.duration || rec.duration || 15 });
+          const a = document.createElement('audio'); a.src = url; a.preload = 'metadata'; await new Promise(r => { a.onloadedmetadata = r; a.onerror = r; setTimeout(r, 1500); }); state.media.push({ id: mid, name: rec.name, kind: 'audio', el: a, duration: a.duration || rec.duration || 15 }); extractRealWaveform(mid, rec.blob);
           restored++;
         }
       }
@@ -2474,6 +2510,7 @@
       if (!aTr) return null;
       const linkId = videoClip.linkId || ('lnk_' + Date.now() + '_' + Math.floor(Math.random() * 999));
       videoClip.linkId = linkId;
+      videoClip.audioDetached = true;
       const aClip = {
         id: 'c_' + Date.now() + '_a_' + Math.floor(Math.random() * 999),
         mediaId: videoClip.mediaId,
@@ -2492,7 +2529,55 @@
     }
 
     // Real Web Audio Engine (High-Pass 90Hz -> 3-Band EQ -> Dialogue Compressor -> Master Gain)
-    const audioEngine = { ctx: null, hp: null, eqL: null, eqM: null, eqH: null, comp: null, master: null, wired: new WeakSet() };
+    const audioEngine = { ctx: null, hp: null, eqL: null, eqM: null, eqH: null, comp: null, master: null, analyser: null, timeBuf: null, wired: new WeakSet(), strips: new WeakMap() };
+    function volToDb(v) {
+      const n = Number(v);
+      if (!Number.isFinite(n) || n <= 0.0005) return '-∞ dB';
+      const db = 20 * Math.log10(n);
+      if (Math.abs(db) < 0.05) return '0.0 dB';
+      return (db > 0 ? '+' : '') + db.toFixed(1) + ' dB';
+    }
+    function fmtVol(v) {
+      const pct = Math.round(clamp(v, 0, 2, 1) * 100);
+      return pct + '% (' + volToDb(v) + ')';
+    }
+    function fmtDb(d) {
+      const n = Number(d) || 0;
+      if (Math.abs(n) < 0.05) return '0 dB';
+      return (n > 0 ? '+' : '') + (Number.isInteger(n) ? n : n.toFixed(1)) + ' dB';
+    }
+    function getDefaultAudioMix() {
+      return { volume: 1, eqL: 0, eqM: 0, eqH: 0, comp: false, hp: false };
+    }
+    function getAudioTargetClip(c) {
+      if (!c) return null;
+      if (c.track.startsWith('A')) return c;
+      const lnk = getLinkedClip(c);
+      if (lnk && lnk.track.startsWith('A')) return lnk;
+      return c;
+    }
+    function ensureClipAudio(c) {
+      if (!c) return getDefaultAudioMix();
+      if (!c.audio) c.audio = { volume: clamp(c.volume ?? 1, 0, 2, 1), eqL: 0, eqM: 0, eqH: 0, comp: false, hp: false };
+      else c.audio.volume = clamp(c.audio.volume ?? c.volume ?? 1, 0, 2, 1);
+      c.volume = c.audio.volume;
+      return c.audio;
+    }
+    function applyStripParams(strip, mix, audible = true) {
+      const ae = audioEngine;
+      if (!strip || !ae.ctx) return;
+      const m = mix || getDefaultAudioMix();
+      const t = ae.ctx.currentTime;
+      strip.gain.gain.setTargetAtTime(audible ? clamp(m.volume ?? 1, 0, 2, 1) : 0, t, 0.015);
+      strip.eqL.gain.setTargetAtTime(Number(m.eqL || 0), t, 0.02);
+      strip.eqM.gain.setTargetAtTime(Number(m.eqM || 0), t, 0.02);
+      strip.eqH.gain.setTargetAtTime(Number(m.eqH || 0), t, 0.02);
+      strip.hp.frequency.setTargetAtTime(m.hp ? 90 : 10, t, 0.02);
+      strip.comp.threshold.setTargetAtTime(m.comp ? -24 : 0, t, 0.02);
+      strip.comp.ratio.setTargetAtTime(m.comp ? 6 : 1, t, 0.02);
+      strip.comp.attack.setTargetAtTime(0.008, t, 0.02);
+      strip.comp.release.setTargetAtTime(0.18, t, 0.02);
+    }
     function ensureAudioEngine() {
       if (audioEngine.ctx) {
         if (audioEngine.ctx.state === 'suspended') { try { audioEngine.ctx.resume(); } catch (e) {} }
@@ -2501,44 +2586,143 @@
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       const ctx = new AC();
-      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 90; hp.Q.value = 0.7;
+      const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 10; hp.Q.value = 0.7;
       const eqL = ctx.createBiquadFilter(); eqL.type = 'lowshelf'; eqL.frequency.value = 80;
       const eqM = ctx.createBiquadFilter(); eqM.type = 'peaking'; eqM.frequency.value = 2400; eqM.Q.value = 1.1;
       const eqH = ctx.createBiquadFilter(); eqH.type = 'highshelf'; eqH.frequency.value = 9000;
       const comp = ctx.createDynamicsCompressor();
       const master = ctx.createGain();
-      hp.connect(eqL); eqL.connect(eqM); eqM.connect(eqH); eqH.connect(comp); comp.connect(master); master.connect(ctx.destination);
-      Object.assign(audioEngine, { ctx, hp, eqL, eqM, eqH, comp, master });
+      const analyser = ctx.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.65;
+      const timeBuf = new Float32Array(analyser.fftSize);
+      hp.connect(eqL); eqL.connect(eqM); eqM.connect(eqH); eqH.connect(comp); comp.connect(master); master.connect(analyser); analyser.connect(ctx.destination);
+      Object.assign(audioEngine, { ctx, hp, eqL, eqM, eqH, comp, master, analyser, timeBuf });
       applyAudioSettings();
       return audioEngine;
+    }
+    async function extractRealWaveform(mediaId, blob) {
+      if (!blob || typeof blob.arrayBuffer !== 'function') return;
+      const target = () => state.media.find(x => x.id === mediaId);
+      const m0 = target();
+      if (m0) { m0.waveformState = 'loading'; renderTimeline(); }
+      try {
+        const buf = await blob.arrayBuffer();
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) throw new Error('AudioContext indisponivel');
+        const tmpCtx = audioEngine.ctx || new AC();
+        const audioBuf = await tmpCtx.decodeAudioData(buf.slice(0));
+        if (!audioEngine.ctx && typeof tmpCtx.close === 'function') { try { tmpCtx.close(); } catch (e) {} }
+        const chCount = audioBuf.numberOfChannels || 1;
+        const totalSamples = audioBuf.length;
+        const dur = audioBuf.duration || 1;
+        const numBins = clamp(Math.round(dur * 80), 512, 16000, 2048);
+        const peaks = new Float32Array(numBins);
+        const rms = new Float32Array(numBins);
+        const chData = [];
+        for (let ch = 0; ch < chCount; ch++) chData.push(audioBuf.getChannelData(ch));
+        const step = totalSamples / numBins;
+        let peakMax = 0;
+        for (let b = 0; b < numBins; b++) {
+          const s0 = Math.floor(b * step);
+          const s1 = Math.min(totalSamples, Math.max(s0 + 1, Math.floor((b + 1) * step)));
+          const stride = Math.max(1, Math.floor((s1 - s0) / 128));
+          let maxAbs = 0, sumSq = 0, cnt = 0;
+          for (let i = s0; i < s1; i += stride) {
+            let v = 0;
+            for (let ch = 0; ch < chCount; ch++) v += chData[ch][i];
+            v /= chCount;
+            const av = v < 0 ? -v : v;
+            if (av > maxAbs) maxAbs = av;
+            sumSq += v * v;
+            cnt++;
+          }
+          peaks[b] = maxAbs;
+          rms[b] = cnt ? Math.sqrt(sumSq / cnt) : 0;
+          if (maxAbs > peakMax) peakMax = maxAbs;
+        }
+        const m = target();
+        if (m) {
+          m.waveform = { peaks, rms, duration: dur, sampleRate: audioBuf.sampleRate, channels: chCount, peakMax };
+          m.waveformState = 'ready';
+          renderTimeline();
+        }
+      } catch (e) {
+        const m = target();
+        if (m) {
+          m.waveform = null;
+          m.waveformState = 'none';
+          renderTimeline();
+        }
+      }
     }
     function wireMediaToAudio(el) {
       if (!el || audioEngine.wired.has(el)) return;
       const ae = ensureAudioEngine(); if (!ae) return;
       try {
-        const srcNode = ae.ctx.createMediaElementSource(el);
-        srcNode.connect(ae.hp);
+        const ctx = ae.ctx;
+        const srcNode = ctx.createMediaElementSource(el);
+        const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 10; hp.Q.value = 0.7;
+        const eqL = ctx.createBiquadFilter(); eqL.type = 'lowshelf'; eqL.frequency.value = 80;
+        const eqM = ctx.createBiquadFilter(); eqM.type = 'peaking'; eqM.frequency.value = 2400; eqM.Q.value = 1.1;
+        const eqH = ctx.createBiquadFilter(); eqH.type = 'highshelf'; eqH.frequency.value = 9000;
+        const comp = ctx.createDynamicsCompressor();
+        const gain = ctx.createGain(); gain.gain.value = 1;
+        srcNode.connect(hp); hp.connect(eqL); eqL.connect(eqM); eqM.connect(eqH); eqH.connect(comp); comp.connect(gain); gain.connect(ae.hp);
+        audioEngine.strips.set(el, { srcNode, hp, eqL, eqM, eqH, comp, gain });
         audioEngine.wired.add(el);
       } catch (e) {}
     }
     function applyAudioSettings() {
       const ae = audioEngine; if (!ae.ctx) return;
-      const vol = parseInt(document.getElementById('c-aud-vol')?.value || '100', 10) / 100;
-      const gl = parseFloat(document.getElementById('c-eq-l')?.value || '0');
-      const gm = parseFloat(document.getElementById('c-eq-m')?.value || '0');
-      const gh = parseFloat(document.getElementById('c-eq-h')?.value || '0');
-      const compOn = Boolean(document.getElementById('c-comp')?.checked);
-      const hpOn = Boolean(document.getElementById('c-hp')?.checked);
+      const ma = state.masterAudio || (state.masterAudio = getDefaultAudioMix());
       const t = ae.ctx.currentTime;
-      ae.master.gain.setTargetAtTime(vol, t, 0.02);
-      ae.eqL.gain.setTargetAtTime(gl, t, 0.02);
-      ae.eqM.gain.setTargetAtTime(gm, t, 0.02);
-      ae.eqH.gain.setTargetAtTime(gh, t, 0.02);
-      ae.hp.frequency.setTargetAtTime(hpOn ? 90 : 10, t, 0.02);
-      ae.comp.threshold.setTargetAtTime(compOn ? -24 : 0, t, 0.02);
-      ae.comp.ratio.setTargetAtTime(compOn ? 6 : 1, t, 0.02);
+      ae.master.gain.setTargetAtTime(clamp(ma.volume ?? 1, 0, 2, 1), t, 0.015);
+      ae.eqL.gain.setTargetAtTime(Number(ma.eqL || 0), t, 0.02);
+      ae.eqM.gain.setTargetAtTime(Number(ma.eqM || 0), t, 0.02);
+      ae.eqH.gain.setTargetAtTime(Number(ma.eqH || 0), t, 0.02);
+      ae.hp.frequency.setTargetAtTime(ma.hp ? 90 : 10, t, 0.02);
+      ae.comp.threshold.setTargetAtTime(ma.comp ? -24 : 0, t, 0.02);
+      ae.comp.ratio.setTargetAtTime(ma.comp ? 6 : 1, t, 0.02);
       ae.comp.attack.setTargetAtTime(0.008, t, 0.02);
       ae.comp.release.setTargetAtTime(0.18, t, 0.02);
+    }
+    function syncAudioInspectorUI() {
+      const volEl = document.getElementById('c-aud-vol');
+      if (!volEl) return;
+      const isMaster = state.audioScope === 'master';
+      document.getElementById('aud-scope-clip')?.classList.toggle('active', !isMaster);
+      document.getElementById('aud-scope-master')?.classList.toggle('active', isMaster);
+      const sel = state.clips.find(x => x.id === state.selectedClipId);
+      const target = isMaster ? null : getAudioTargetClip(sel);
+      const lbl = document.getElementById('aud-target-lbl');
+      const volLbl = document.getElementById('lbl-aud-vol');
+      let mix;
+      if (isMaster) {
+        mix = state.masterAudio || (state.masterAudio = getDefaultAudioMix());
+        if (lbl) lbl.textContent = 'Projeto inteiro (Master Bus)';
+        if (volLbl) volLbl.textContent = 'Volume Master';
+      } else if (target) {
+        mix = ensureClipAudio(target);
+        if (lbl) lbl.textContent = 'Editando: ' + target.label + ' [' + target.track + ']';
+        if (volLbl) volLbl.textContent = 'Volume do Clipe';
+      } else {
+        mix = state.masterAudio || getDefaultAudioMix();
+        if (lbl) lbl.textContent = 'Nenhum clipe selecionado (usando Master)';
+        if (volLbl) volLbl.textContent = 'Volume Master';
+      }
+      const pct = Math.round(clamp(mix.volume ?? 1, 0, 2, 1) * 100);
+      volEl.value = String(pct);
+      document.getElementById('v-aud-vol').textContent = fmtVol(mix.volume ?? 1);
+      document.getElementById('c-eq-l').value = String(mix.eqL || 0);
+      document.getElementById('v-eq-l').textContent = fmtDb(mix.eqL || 0);
+      document.getElementById('c-eq-m').value = String(mix.eqM || 0);
+      document.getElementById('v-eq-m').textContent = fmtDb(mix.eqM || 0);
+      document.getElementById('c-eq-h').value = String(mix.eqH || 0);
+      document.getElementById('v-eq-h').textContent = fmtDb(mix.eqH || 0);
+      document.getElementById('c-comp').checked = Boolean(mix.comp);
+      document.getElementById('c-hp').checked = Boolean(mix.hp);
+      document.querySelectorAll('[data-aud-preset]').forEach(b => {
+        b.classList.toggle('active', Math.abs(parseFloat(b.dataset.audPreset) - (mix.volume ?? 1)) < 0.02);
+      });
     }
 
     function addTrack(prefix, label) {
@@ -2714,13 +2898,21 @@
     function updateVUMeter() {
       const lEl = document.getElementById('vu-l'), rEl = document.getElementById('vu-r');
       if (!lEl || !rEl) return;
-      if (state.isPlaying && state.clips.length) {
-        const vol = parseInt(document.getElementById('c-aud-vol').value || '100', 10) / 100;
-        const lv = Math.min(96, Math.round((25 + Math.abs(Math.sin(state.playhead * 7.3)) * 52 + Math.random() * 14) * vol));
-        const rv = Math.min(96, Math.round((22 + Math.abs(Math.cos(state.playhead * 6.8)) * 54 + Math.random() * 14) * vol));
+      if (state.isPlaying && audioEngine.analyser && audioEngine.timeBuf) {
+        audioEngine.analyser.getFloatTimeDomainData(audioEngine.timeBuf);
+        let sumSq = 0, peak = 0;
+        for (let i = 0; i < audioEngine.timeBuf.length; i++) {
+          const s = audioEngine.timeBuf[i];
+          sumSq += s * s;
+          const a = s < 0 ? -s : s;
+          if (a > peak) peak = a;
+        }
+        const rmsVal = Math.sqrt(sumSq / audioEngine.timeBuf.length);
+        const lv = clamp(Math.round(Math.min(1, peak * 1.15) * 100), 2, 100, 2);
+        const rv = clamp(Math.round(Math.min(1, rmsVal * 2.2) * 100), 2, 100, 2);
         lEl.style.width = lv + '%'; rEl.style.width = rv + '%';
       } else {
-        lEl.style.width = '3%'; rEl.style.width = '3%';
+        lEl.style.width = '2%'; rEl.style.width = '2%';
       }
     }
 
@@ -3209,12 +3401,48 @@
         tlCtx.beginPath(); tlCtx.roundRect(x, y, w, h, 3); tlCtx.fillStyle = trackCol(c.track); tlCtx.fill(); tlCtx.clip();
 
         if (c.track.startsWith('A')) {
-          tlCtx.strokeStyle = 'rgba(255,255,255,0.48)'; tlCtx.lineWidth = 1; tlCtx.beginPath();
-          for (let wx = 3; wx < w - 3; wx += 3) {
-            const amp = (Math.sin((wx + (c.inPoint||0)*20)*0.28)*0.5 + Math.cos(wx*0.13)*0.5) * (h * 0.36);
-            tlCtx.moveTo(x+wx, y+h/2-amp); tlCtx.lineTo(x+wx, y+h/2+amp);
+          const med = state.media.find(mm => mm.id === c.mediaId);
+          const wf = med && med.waveform;
+          const midY = y + h / 2;
+          if (wf && wf.peaks && wf.peaks.length) {
+            const spd = (typeof c.speed === 'number' && Number.isFinite(c.speed) && c.speed !== 0) ? Math.abs(c.speed) : 1;
+            const inPt = c.inPoint || 0;
+            const volScale = clamp(c.volume ?? 1, 0, 1.5, 1);
+            const maxHalf = Math.max(4, h * 0.44);
+            const norm = wf.peakMax > 0.02 ? (1 / Math.max(wf.peakMax, 0.25)) : 1;
+            // Outer Peak envelope (exact real audio transients)
+            tlCtx.fillStyle = 'rgba(255,255,255,0.34)';
+            for (let wx = 1; wx < w - 1; wx += 2) {
+              const frac0 = wx / Math.max(1, c.duration * pxS);
+              const frac1 = (wx + 2) / Math.max(1, c.duration * pxS);
+              const t0 = inPt + frac0 * c.duration * spd;
+              const t1 = inPt + frac1 * c.duration * spd;
+              const i0 = clamp(Math.floor((t0 / wf.duration) * wf.peaks.length), 0, wf.peaks.length - 1, 0);
+              const i1 = clamp(Math.max(i0 + 1, Math.floor((t1 / wf.duration) * wf.peaks.length)), i0 + 1, wf.peaks.length, wf.peaks.length);
+              let pk = 0;
+              for (let k = i0; k < i1; k++) if (wf.peaks[k] > pk) pk = wf.peaks[k];
+              const ph = Math.min(maxHalf, pk * norm * volScale * maxHalf);
+              if (ph > 0.5) tlCtx.fillRect(x + wx, midY - ph, 1.5, ph * 2);
+            }
+            // Inner RMS energy core (true perceived loudness)
+            tlCtx.fillStyle = 'rgba(255,255,255,0.72)';
+            for (let wx = 1; wx < w - 1; wx += 2) {
+              const frac0 = wx / Math.max(1, c.duration * pxS);
+              const frac1 = (wx + 2) / Math.max(1, c.duration * pxS);
+              const t0 = inPt + frac0 * c.duration * spd;
+              const t1 = inPt + frac1 * c.duration * spd;
+              const i0 = clamp(Math.floor((t0 / wf.duration) * wf.rms.length), 0, wf.rms.length - 1, 0);
+              const i1 = clamp(Math.max(i0 + 1, Math.floor((t1 / wf.duration) * wf.rms.length)), i0 + 1, wf.rms.length, wf.rms.length);
+              let rs = 0;
+              for (let k = i0; k < i1; k++) if (wf.rms[k] > rs) rs = wf.rms[k];
+              const rh = Math.min(maxHalf, rs * norm * volScale * maxHalf);
+              if (rh > 0.5) tlCtx.fillRect(x + wx, midY - rh, 1.5, rh * 2);
+            }
+          } else {
+            // Flat silence line while decoding or when source has no audio track
+            tlCtx.strokeStyle = 'rgba(255,255,255,0.28)'; tlCtx.lineWidth = 1;
+            tlCtx.beginPath(); tlCtx.moveTo(x + 2, midY); tlCtx.lineTo(x + w - 2, midY); tlCtx.stroke();
           }
-          tlCtx.stroke();
         }
         // Transition wedges visual indicators
         if (c.transIn && c.transIn !== 'none') {
@@ -3909,7 +4137,7 @@
       if (window.lucide) lucide.createIcons();
     }
 
-    function renderClipProps() {
+    function renderClipProps() { if (typeof syncAudioInspectorUI === 'function') syncAudioInspectorUI();
       const c = state.clips.find(x => x.id === state.selectedClipId);
       const badge = document.getElementById('sel-badge'), box = document.getElementById('clip-props');
       if (!c) { badge.textContent = '-'; box.innerHTML = '<span style="font-size:10px;color:var(--text-3);">Selecione um clipe na timeline para ajustar Transformação, Velocidade, Blend e Transições.</span>'; return; }
@@ -4000,15 +4228,17 @@
         const isVideoTrack = c.track.startsWith('V');
         let plan = activePlan.get(c.mediaId);
         if (!plan) {
-          plan = { visual: false, audible: false, time: clipTime, speed: spd, vol: 1 };
+          plan = { visual: false, audible: false, time: clipTime, speed: spd, vol: 1, mix: null };
           activePlan.set(c.mediaId, plan);
         }
         if (isAudioTrack) {
           plan.time = clipTime;
           plan.speed = spd;
           if (isTrackAudible(c.track)) {
+            const mx = ensureClipAudio(c);
             plan.audible = true;
-            plan.vol = clamp(c.volume ?? 1, 0, 1, 1);
+            plan.vol = clamp(mx.volume ?? 1, 0, 2, 1);
+            plan.mix = mx;
           }
         } else if (isVideoTrack) {
           plan.visual = true;
@@ -4016,10 +4246,12 @@
             plan.time = clipTime;
             plan.speed = spd;
           }
-          // Unlinked video clip plays its own audio according to its track mute/solo
-          if (!c.linkId && isTrackAudible(c.track)) {
+          // Only emit audio from a video clip if its audio was NOT detached to an A* track
+          if (!c.linkId && !c.audioDetached && isTrackAudible(c.track)) {
+            const mx = ensureClipAudio(c);
             plan.audible = true;
-            plan.vol = clamp(c.volume ?? 1, 0, 1, 1);
+            plan.vol = clamp(mx.volume ?? 1, 0, 2, 1);
+            plan.mix = mx;
           }
         }
       }
@@ -4030,17 +4262,24 @@
         if (!m || !m.el || (m.kind !== 'video' && m.kind !== 'audio')) continue;
         const el = m.el;
         const plan = activePlan.get(m.id);
+        const strip = audioEngine.strips.get(el);
         if (!plan || (!plan.visual && !plan.audible)) {
           if (!el.paused) { try { el.pause(); } catch (e) {} }
           el.muted = true;
-          el.volume = 0;
+          if (strip) applyStripParams(strip, null, false);
+          else el.volume = 0;
           continue;
         }
         const maxT = Math.max(0, (m.duration || plan.time) - 0.01);
         const targetTime = clamp(plan.time, 0, maxT, 0);
         const shouldBeAudible = fwdPlay && plan.audible && plan.speed !== 0;
         el.muted = !shouldBeAudible;
-        el.volume = shouldBeAudible ? clamp(plan.vol, 0, 1, 1) : 0;
+        if (strip) {
+          el.volume = 1;
+          applyStripParams(strip, plan.mix, shouldBeAudible);
+        } else {
+          el.volume = shouldBeAudible ? clamp(plan.vol, 0, 1, 1) : 0;
+        }
         const targetRate = clamp(Math.abs(plan.speed * (state.shuttle || 1)), 0.1, 4, 1);
         if (Math.abs((el.playbackRate || 1) - targetRate) > 0.02) {
           try { el.playbackRate = targetRate; } catch (e) {}
@@ -4125,7 +4364,7 @@
         if (remLnk && c.track===remLnk.track && c.start>=remLnk.start) c.start = Math.max(0, Number((c.start-remLnk.duration).toFixed(2)));
       });
       state.selectedClipId = state.clips[0]?.id || null;
-      renderTimeline(); renderClipProps(); renderTxtList(); renderFrame(); toast('Ripple Delete');
+      syncMediaPlayback(true); renderTimeline(); renderClipProps(); renderTxtList(); renderFrame(); toast('Ripple Delete');
     }
 
     async function runExport() {
@@ -4714,7 +4953,7 @@
               if (handled) return; handled = true; clearTimeout(timer);
               const w = v.videoWidth || 1280, h = v.videoHeight || 720, dur = v.duration || 8;
               dbPutMedia({id,name:file.name,kind:'video',width:w,height:h,duration:dur,blob:file});
-              wireMediaToAudio(v); addAndPlace({id,name:file.name,kind:'video',el:v,width:w,height:h,duration:dur});
+              wireMediaToAudio(v); addAndPlace({id,name:file.name,kind:'video',el:v,width:w,height:h,duration:dur}); extractRealWaveform(id, file);
             };
             v.onerror = () => { clearTimeout(timer); onFail(); };
           } else if (isImageFile(file)) {
@@ -4728,7 +4967,7 @@
               if (doneA) return; doneA = true;
               const finalDur = (Number.isFinite(dur) && dur > 0) ? dur : 15;
               dbPutMedia({id,name:file.name,kind:'audio',duration:finalDur,blob:file});
-              wireMediaToAudio(a); addAndPlace({id,name:file.name,kind:'audio',el:a,duration:finalDur});
+              wireMediaToAudio(a); addAndPlace({id,name:file.name,kind:'audio',el:a,duration:finalDur}); extractRealWaveform(id, file);
             };
             a.onloadedmetadata = () => finishA(a.duration);
             a.onerror = () => finishA(15);
@@ -4812,19 +5051,57 @@
         toast('Título adicionado em T1');
       });
 
-      const ba = (id, vid, suf) => document.getElementById(id).addEventListener('input', e => { document.getElementById(vid).textContent = e.target.value + suf; });
-      ba('c-aud-vol','v-aud-vol','%'); ba('c-eq-l','v-eq-l',' dB'); ba('c-eq-m','v-eq-m',' dB'); ba('c-eq-h','v-eq-h',' dB');
+      const commitAudioControl = () => {
+        ensureAudioEngine();
+        const vol = clamp(parseInt(document.getElementById('c-aud-vol').value || '100', 10) / 100, 0, 2, 1);
+        const eqL = parseFloat(document.getElementById('c-eq-l').value || '0');
+        const eqM = parseFloat(document.getElementById('c-eq-m').value || '0');
+        const eqH = parseFloat(document.getElementById('c-eq-h').value || '0');
+        const comp = Boolean(document.getElementById('c-comp').checked);
+        const hp = Boolean(document.getElementById('c-hp').checked);
+        const sel = state.clips.find(x => x.id === state.selectedClipId);
+        const target = state.audioScope === 'master' ? null : getAudioTargetClip(sel);
+        if (target && state.audioScope !== 'master') {
+          target.audio = { volume: vol, eqL, eqM, eqH, comp, hp };
+          target.volume = vol;
+        } else {
+          state.masterAudio = { volume: vol, eqL, eqM, eqH, comp, hp };
+        }
+        state.dirty = true;
+        applyAudioSettings();
+        syncMediaPlayback(false);
+        syncAudioInspectorUI();
+        renderTimeline();
+      };
+      document.querySelectorAll('[data-aud-scope]').forEach(b => b.addEventListener('click', () => {
+        state.audioScope = b.dataset.audScope;
+        syncAudioInspectorUI();
+      }));
+      document.querySelectorAll('[data-aud-preset]').forEach(b => b.addEventListener('click', () => {
+        document.getElementById('c-aud-vol').value = String(Math.round(parseFloat(b.dataset.audPreset) * 100));
+        commitAudioControl();
+      }));
       ['c-aud-vol','c-eq-l','c-eq-m','c-eq-h','c-comp','c-hp'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
-        el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', () => {
-          ensureAudioEngine();
-          applyAudioSettings();
-        });
+        el.addEventListener(el.type === 'checkbox' ? 'change' : 'input', commitAudioControl);
+      });
+      document.getElementById('btn-aud-reset').addEventListener('click', () => {
+        const sel = state.clips.find(x => x.id === state.selectedClipId);
+        const target = state.audioScope === 'master' ? null : getAudioTargetClip(sel);
+        if (target && state.audioScope !== 'master') {
+          target.audio = getDefaultAudioMix();
+          target.volume = 1;
+          toast('Áudio resetado em ' + target.label);
+        } else {
+          state.masterAudio = getDefaultAudioMix();
+          toast('Áudio Master resetado');
+        }
+        state.dirty = true; applyAudioSettings(); syncMediaPlayback(false); syncAudioInspectorUI(); renderTimeline();
       });
       document.getElementById('btn-sync-wf').addEventListener('click', () => {
         state.media.forEach(m => { if (m.el && (m.kind === 'video' || m.kind === 'audio')) wireMediaToAudio(m.el); });
-        applyAudioSettings(); renderTimeline(); toast('Áudio Web Audio e ondas sincronizados');
+        applyAudioSettings(); syncMediaPlayback(true); renderTimeline(); toast('Áudio Web Audio e ondas sincronizados');
       });
 
       document.getElementById('btn-go-start').addEventListener('click', goToStart);
@@ -4941,6 +5218,12 @@
         syncSelectedClipGradeToState(); syncUI(); renderLooks(); renderClipProps(); renderTimeline(); renderFrame();
         document.getElementById('ctx-paste-fx').disabled = !state.fxClipboard;
         document.getElementById('ctx-unlink').disabled = !hit.linkId;
+        const vTarget = getAudioTargetClip(hit);
+        const vCur = vTarget ? ensureClipAudio(vTarget).volume : 1;
+        document.getElementById('ctx-vol-readout').textContent = fmtVol(vCur);
+        document.querySelectorAll('[data-ctx-vol]').forEach(b => {
+          b.classList.toggle('active', Math.abs(parseFloat(b.dataset.ctxVol) - vCur) < 0.02);
+        });
         ctxMenu.style.left = Math.min(window.innerWidth - 220, e.clientX) + 'px';
         ctxMenu.style.top = Math.min(window.innerHeight - 230, e.clientY) + 'px';
         ctxMenu.classList.add('open');
@@ -4971,9 +5254,27 @@
         const c = state.clips.find(x => x.id === ctxClipId); if (!c || !c.linkId) { toast('Este clipe não está vinculado'); return; }
         pushHist();
         const partner = getLinkedClip(c);
+        if (c.track.startsWith('V')) c.audioDetached = true;
+        if (partner && partner.track.startsWith('V')) partner.audioDetached = true;
         c.linkId = null; if (partner) partner.linkId = null;
-        renderTimeline(); toast('Áudio e vídeo desvinculados!');
+        syncMediaPlayback(true); renderTimeline(); toast('Áudio e vídeo desvinculados!');
       });
+      document.querySelectorAll('[data-ctx-vol]').forEach(b => b.addEventListener('click', () => {
+        const c = state.clips.find(x => x.id === ctxClipId); if (!c) return;
+        const target = getAudioTargetClip(c); if (!target) return;
+        pushHist();
+        const v = parseFloat(b.dataset.ctxVol);
+        const mx = ensureClipAudio(target);
+        mx.volume = v;
+        target.volume = v;
+        state.dirty = true;
+        ensureAudioEngine();
+        applyAudioSettings();
+        syncMediaPlayback(false);
+        syncAudioInspectorUI();
+        renderTimeline();
+        toast('Volume de ' + target.label + ': ' + fmtVol(v));
+      }));
 
       // Track Headers Right-Click Context Menu (blocks default browser menu)
       const trackCtx = document.getElementById('track-ctx-menu');
